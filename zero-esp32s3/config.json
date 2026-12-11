@@ -1,9 +1,0 @@
-{
-    "type": "zero-esp32s3",
-    "target": "esp32s3",
-    "builds": [
-        {
-            "name": "zero-esp32s3"
-        }
-    ]
-}
