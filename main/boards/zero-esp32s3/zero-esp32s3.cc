@@ -158,4 +158,3 @@ public:
 };
 
 DECLARE_BOARD(ZeroEsp32s3);
-// Prueba de compilacion CI de ZERO
