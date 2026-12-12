@@ -265,9 +265,6 @@ choice BOARD_TYPE
     config BOARD_TYPE_Freenove_ESP32S3_DISPLAY_2_8_LCD
         bool "Freenove ESP32-S3 Display 2.8-inch LCD"
         depends on IDF_TARGET_ESP32S3
-    config BOARD_TYPE_ZERO_ESP32S3
-        bool "ZERO - Asistente Digital"
-        depends on IDF_TARGET_ESP32S3
     config BOARD_TYPE_GENJUTECH_S3_1_54TFT
         bool "GenjuTech ESP32-S3 1.54-inch TFT (亘具科技)"
         depends on IDF_TARGET_ESP32S3
@@ -672,6 +669,9 @@ choice BOARD_TYPE
         depends on IDF_TARGET_ESP32S3
     config BOARD_TYPE_ZECTRIX_S3_EPAPER_4_2
         bool "Zectrix S3 ePaper 4.2"
+        depends on IDF_TARGET_ESP32S3
+    config BOARD_TYPE_ZERO_ESP32S3
+        bool "ZERO - Asistente Digital"
         depends on IDF_TARGET_ESP32S3
     config BOARD_TYPE_ZHENGCHEN_1_54TFT_ML307
         bool "Zhengchen 1.54-inch TFT ML307 (征辰科技)"
