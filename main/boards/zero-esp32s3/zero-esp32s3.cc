@@ -39,8 +39,7 @@ private:
         ESP_LOGI(TAG, "Initializing ST7789 display");
 
         esp_lcd_panel_io_spi_config_t io_config = {};
-        io_config.cs_gpio_num = -1;
-        io_config.dc_gpio_num = DISPLAY_DC_PIN;
+        io_config.cs_gpio_num = static_cast<gpio_num_t>(DISPLAY_CS_PIN);
         io_config.spi_mode = DISPLAY_SPI_MODE;
         io_config.pclk_hz = 40 * 1000 * 1000;
         io_config.trans_queue_depth = 10;

@@ -259,9 +259,6 @@ choice BOARD_TYPE
     config BOARD_TYPE_ESP_SPOT_S3
         bool "Espressif Spot-S3"
         depends on IDF_TARGET_ESP32S3
-    config BOARD_TYPE_ZERO_ESP32S3
-        bool "ZERO - Asistente Digital"
-        depends on IDF_TARGET_ESP32S3
     config BOARD_TYPE_FOLOTOY_AI_PASSPORT
         bool "FoloToy AI Passport (ESP32-C3)"
         depends on IDF_TARGET_ESP32C3
@@ -672,6 +669,9 @@ choice BOARD_TYPE
         depends on IDF_TARGET_ESP32S3
     config BOARD_TYPE_ZECTRIX_S3_EPAPER_4_2
         bool "Zectrix S3 ePaper 4.2"
+        depends on IDF_TARGET_ESP32S3
+    config BOARD_TYPE_ZERO_ESP32S3
+        bool "ZERO - Asistente Digital"
         depends on IDF_TARGET_ESP32S3
     config BOARD_TYPE_ZHENGCHEN_1_54TFT_ML307
         bool "Zhengchen 1.54-inch TFT ML307 (征辰科技)"
