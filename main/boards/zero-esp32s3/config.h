@@ -51,17 +51,18 @@
 #define DISPLAY_OFFSET_X 0
 #define DISPLAY_OFFSET_Y 0
 
-// Conexiones de ZERO
+// Conexiones de pantalla ZERO
+
 #define DISPLAY_MOSI_PIN GPIO_NUM_11
 #define DISPLAY_CLK_PIN GPIO_NUM_12
 #define DISPLAY_DC_PIN GPIO_NUM_9
 #define DISPLAY_RST_PIN GPIO_NUM_8
 
-// Control de iluminación
+// Iluminación de pantalla
 #define DISPLAY_BACKLIGHT_PIN GPIO_NUM_10
 #define DISPLAY_BACKLIGHT_OUTPUT_INVERT false
 
-// La pantalla no tiene CS
+// Sin CS
 #define DISPLAY_CS_PIN GPIO_NUM_NC
 
 #define DISPLAY_SPI_MODE 3
