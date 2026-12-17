@@ -470,6 +470,20 @@ class BoardSelectionTests(unittest.TestCase):
             )
             run_idf.assert_not_called()
 
+    def test_repeated_cmake_mapping_for_same_board_is_not_ambiguous(self):
+        board = "zero-esp32s3"
+        config = json.loads(
+            (ROOT / "main/boards" / board / "config.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        expected = "CONFIG_BOARD_TYPE_ZERO_ESP32S3"
+        self.assertEqual(build._find_board_config_candidates(board), [expected])
+        self.assertEqual(
+            build._resolve_board_config(board, config["target"], []),
+            expected,
+        )
+
     def test_variant_name_disambiguates_shared_board_directory(self):
         board = "lilygo/t-cameraplus-s3"
         self.assertEqual(
