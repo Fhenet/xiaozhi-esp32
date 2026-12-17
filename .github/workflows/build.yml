@@ -7,6 +7,7 @@ on:
     branches:
       - main
       - ci/* # for ci test
+      - zero-board-setup # build and validate the custom ZERO board
   pull_request:
     branches:
       - main
