@@ -49,7 +49,7 @@
 
 // ================= DISPLAY =================
 
-// ST7789 IPS - 240 x 240
+// ST7789 IPS - 240 x 240, 7-pin module (no exposed CS).
 #define LCD_TYPE_ST7789_SERIAL
 
 #define DISPLAY_WIDTH 240
@@ -64,17 +64,18 @@
 #define DISPLAY_OFFSET_X 0
 #define DISPLAY_OFFSET_Y 0
 
-// ZERO display wiring: MOSI=11, SCLK=12, CS=10, DC=9, RST=8.
+// 7-pin ST7789: MOSI=11, SCLK=12, DC=9, RST=8; CS is not exposed.
 #define DISPLAY_MOSI_PIN GPIO_NUM_11
 #define DISPLAY_CLK_PIN GPIO_NUM_12
 #define DISPLAY_DC_PIN GPIO_NUM_9
 #define DISPLAY_RST_PIN GPIO_NUM_8
-#define DISPLAY_CS_PIN GPIO_NUM_10
+#define DISPLAY_CS_PIN GPIO_NUM_NC
 
-// Backlight GPIO/wiring has not yet been identified.
+// Backlight is wired directly to 3.3V.
 #define DISPLAY_BACKLIGHT_PIN GPIO_NUM_NC
 #define DISPLAY_BACKLIGHT_OUTPUT_INVERT false
 
-#define DISPLAY_SPI_MODE 0
+// The 7-pin ST7789 configuration uses SPI mode 3.
+#define DISPLAY_SPI_MODE 3
 
 #endif // _BOARD_CONFIG_H_
