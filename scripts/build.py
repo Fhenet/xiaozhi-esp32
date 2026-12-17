@@ -1192,6 +1192,14 @@ def _select_variants_for_changes(
                 affected.add(board)
 
     selected = _load_representative_variants(variants) if common_changed else []
+    # ZERO has a board-specific custom assets package and CMake integration.
+    # Generic build/Kconfig/CMake changes must compile ZERO too, even when it
+    # is not one of the normal representative boards.
+    if common_changed:
+        selected.extend(
+            variant for variant in variants
+            if variant["board"] == "zero-esp32s3"
+        )
     # An option-specific representative (e.g. Ethernet) does not replace the
     # board's default release variant (Wi-Fi) when that board itself changes.
     selected_defaults = {
