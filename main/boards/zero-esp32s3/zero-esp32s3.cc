@@ -3,7 +3,14 @@
 #include "display/lcd_display.h"
 #include "application.h"
 #include "button.h"
+#include "knob.h"
+#include "led/led.h"
 #include "config.h"
+
+#include <led_strip.h>
+#include <algorithm>
+#include <cstring>
+#include <string>
 
 #include <esp_log.h>
 #include <esp_lcd_panel_vendor.h>
@@ -20,9 +27,69 @@ protected:
     void SetBrightnessImpl(uint8_t) override {}
 };
 
+// PL9823-compatible single-pixel status LED. Timing/color order must be
+// verified with the actual LED module before treating this driver as final.
+class ZeroEmotionLed : public Led {
+public:
+    explicit ZeroEmotionLed(gpio_num_t gpio) {
+        if (gpio == GPIO_NUM_NC) {
+            return;
+        }
+
+        led_strip_config_t strip_config = {};
+        strip_config.strip_gpio_num = gpio;
+        strip_config.max_leds = 1;
+        strip_config.color_component_format = LED_STRIP_COLOR_COMPONENT_FMT_GRB;
+        strip_config.led_model = LED_MODEL_WS2812;
+
+        led_strip_rmt_config_t rmt_config = {};
+        rmt_config.resolution_hz = 10 * 1000 * 1000;
+        ESP_ERROR_CHECK(led_strip_new_rmt_device(&strip_config, &rmt_config, &strip_));
+        led_strip_clear(strip_);
+    }
+
+    ~ZeroEmotionLed() override {
+        if (strip_ != nullptr) {
+            led_strip_del(strip_);
+        }
+    }
+
+    void OnStateChanged() override {}
+
+    void SetEmotion(const char* emotion) override {
+        if (strip_ == nullptr || emotion == nullptr) {
+            return;
+        }
+
+        // Keep the LED semantic channel independent from Xiaozhi's face/GIF renderer.
+        uint8_t r = 20, g = 14, b = 0;  // neutral: warm yellow
+        if (strcmp(emotion, "thinking") == 0 || strcmp(emotion, "curious") == 0 ||
+            strcmp(emotion, "curiosity") == 0) {
+            r = 0; g = 20; b = 0;       // thinking/curious: green
+        } else if (strcmp(emotion, "angry") == 0 || strcmp(emotion, "anger") == 0 ||
+                   strcmp(emotion, "mad") == 0) {
+            r = 24; g = 0; b = 0;       // angry: red
+        } else if (strcmp(emotion, "love") == 0 || strcmp(emotion, "loving") == 0 ||
+                   strcmp(emotion, "romantic") == 0 || strcmp(emotion, "in-love") == 0) {
+            r = 24; g = 0; b = 8;       // love: pink
+        } else if (strcmp(emotion, "sarcastic") == 0 || strcmp(emotion, "sarcasm") == 0 ||
+                   strcmp(emotion, "ironic") == 0) {
+            r = 10; g = 0; b = 24;      // sarcastic: violet
+        }
+
+        led_strip_set_pixel(strip_, 0, r, g, b);
+        led_strip_refresh(strip_);
+    }
+
+private:
+    led_strip_handle_t strip_ = nullptr;
+};
+
 class ZeroEsp32s3 : public WifiBoard {
 private:
     Button boot_button_;
+    Knob encoder_;
+    ZeroEmotionLed status_led_;
     Display* display_ = nullptr;
     esp_lcd_panel_io_handle_t panel_io_ = nullptr;
     esp_lcd_panel_handle_t panel_ = nullptr;
@@ -118,10 +185,30 @@ private:
 
             app.ToggleChatState();
         });
+
+        // KY-040 rotation adjusts speaker volume only; it never changes screen expressions.
+        encoder_.OnRotate([this](bool clockwise) {
+            Application::GetInstance().Schedule([this, clockwise]() {
+                auto codec = GetAudioCodec();
+                if (codec == nullptr) {
+                    return;
+                }
+
+                const int delta = clockwise ? 5 : -5;
+                const int volume = std::clamp(codec->output_volume() + delta, 0, 100);
+                codec->SetOutputVolume(volume);
+
+                const std::string message = "Volumen: " + std::to_string(volume) + "%";
+                GetDisplay()->ShowNotification(message, 1200);
+            });
+        });
     }
 
 public:
-    ZeroEsp32s3() : boot_button_(BOOT_BUTTON_GPIO) {
+    ZeroEsp32s3()
+        : boot_button_(BOOT_BUTTON_GPIO),
+          encoder_(ZERO_ENCODER_A_GPIO, ZERO_ENCODER_B_GPIO),
+          status_led_(ZERO_STATUS_LED_GPIO) {
         InitializeSpi();
         InitializeDisplay();
         InitializeButtons();
@@ -152,6 +239,10 @@ public:
 
     virtual Display* GetDisplay() override {
         return display_;
+    }
+
+    virtual Led* GetLed() override {
+        return &status_led_;
     }
 
     virtual Backlight* GetBacklight() override {
