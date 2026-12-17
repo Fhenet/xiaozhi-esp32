@@ -473,8 +473,10 @@ void Application::CheckAssetsVersion() {
     // esp_emote_assets packs (320_240, 360_360, 1024_600) declares it, so on every board that
     // uses one this call fails, logs two errors and leaves whatever face was already up.
     // Fall back to an emotion all three packs do declare.
+    auto led = board.GetLed();
     if (!display->SetEmotion("robot_2")) {
         display->SetEmotion("neutral");
+        led->SetEmotion("neutral");
     }
 }
 
@@ -709,8 +711,10 @@ void Application::InitializeProtocol() {
         } else if (strcmp(type->valuestring, "llm") == 0) {
             auto emotion = cJSON_GetObjectItem(root, "emotion");
             if (cJSON_IsString(emotion)) {
-                Schedule([display, emotion_str = std::string(emotion->valuestring)]() {
+                auto led = Board::GetInstance().GetLed();
+                Schedule([display, led, emotion_str = std::string(emotion->valuestring)]() {
                     display->SetEmotion(emotion_str.c_str());
+                    led->SetEmotion(emotion_str.c_str());
                 });
             }
         } else if (strcmp(type->valuestring, "mcp") == 0) {
@@ -793,6 +797,7 @@ void Application::Alert(const char* status, const char* message, const char* emo
     auto display = Board::GetInstance().GetDisplay();
     display->SetStatus(status);
     display->SetEmotion(emotion);
+    Board::GetInstance().GetLed()->SetEmotion(emotion);
     display->SetChatMessage("system", message);
     if (!sound.empty()) {
         audio_service_.PlaySound(sound);
@@ -805,6 +810,7 @@ void Application::DismissAlert() {
         auto display = Board::GetInstance().GetDisplay();
         display->SetStatus(Lang::Strings::STANDBY);
         display->SetEmotion("neutral");
+        Board::GetInstance().GetLed()->SetEmotion("neutral");
         display->SetChatMessage("system", "");
     }
 }
@@ -1053,6 +1059,7 @@ void Application::HandleStateChangedEvent() {
                 display->ClearChatMessages();  // Clear messages first
                 display->SetEmotion(
                     "neutral");  // Then set emotion (wechat mode checks child count)
+                Board::GetInstance().GetLed()->SetEmotion("neutral");
             }
             audio_service_.EnableVoiceProcessing(false);
             audio_service_.EnableWakeWordDetection(true);
@@ -1060,11 +1067,13 @@ void Application::HandleStateChangedEvent() {
         case kDeviceStateConnecting:
             display->SetStatus(Lang::Strings::CONNECTING);
             display->SetEmotion("neutral");
+            Board::GetInstance().GetLed()->SetEmotion("neutral");
             display->SetChatMessage("system", "");
             break;
         case kDeviceStateListening:
             display->SetStatus(Lang::Strings::LISTENING);
             display->SetEmotion("neutral");
+            Board::GetInstance().GetLed()->SetEmotion("neutral");
 
             // Make sure the audio processor is running
             if (play_popup_on_listening_ || !audio_service_.IsAudioProcessorRunning()) {
