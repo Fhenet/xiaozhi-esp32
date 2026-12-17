@@ -96,6 +96,11 @@ jobs:
           if [[ "$BUILD_OPTIONS_JSON" != "null" && -n "$BUILD_OPTIONS_JSON" ]]; then
             OPTIONS+=(--build-options-json "$BUILD_OPTIONS_JSON")
           fi
+          # ZERO uses Spanish for its firmware UI strings; keep this as a
+          # build parameter rather than a board sdkconfig default.
+          if [[ "$BOARD" == "zero-esp32s3" ]]; then
+            OPTIONS+=(--language es-ES)
+          fi
           python scripts/build.py "$BOARD" --name "$VARIANT" "${OPTIONS[@]}"
 
       - name: Upload artifacts
