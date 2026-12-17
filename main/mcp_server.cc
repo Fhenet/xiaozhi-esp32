@@ -345,7 +345,9 @@ void McpServer::ReplyError(const McpRequestContext& context, const std::string& 
 
 void McpServer::GetToolsList(const McpRequestContext& context, const std::string& cursor,
                              bool list_user_only_tools, const ResponseSender& response_sender) {
-    constexpr size_t kMaxPayloadSize = 8000;
+    // Keep MCP responses below small MQTT broker/client packet limits. Larger tool
+    // inventories are returned over standard MCP pagination instead of one oversized publish.
+    constexpr size_t kMaxPayloadSize = 1600;
     const size_t envelope_size = ResultPrefix(context).size() + 2;
     const std::string suffix = context.modern ? R"(],"ttlMs":60000,"cacheScope":"private")" : "]";
     std::vector<std::shared_ptr<McpTool>> tools;
