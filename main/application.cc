@@ -476,8 +476,8 @@ void Application::CheckAssetsVersion() {
     auto led = board.GetLed();
     if (!display->SetEmotion("robot_2")) {
         display->SetEmotion("neutral");
-        led->SetEmotion("neutral");
     }
+    led->SetEmotion("neutral");
 }
 
 void Application::CheckNewVersion() {
