@@ -51,7 +51,8 @@
 #define DISPLAY_OFFSET_X 0
 #define DISPLAY_OFFSET_Y 0
 
-// Conexiones de pantalla ZERO
+// Conexiones de pantalla ZERO (conserva el pinout validado en Wokwi)
+// MOSI=11, SCLK=12, CS=10, DC=9, RST=8
 
 #define DISPLAY_MOSI_PIN GPIO_NUM_11
 #define DISPLAY_CLK_PIN GPIO_NUM_12
@@ -59,11 +60,11 @@
 #define DISPLAY_RST_PIN GPIO_NUM_8
 
 // Iluminación de pantalla
-#define DISPLAY_BACKLIGHT_PIN GPIO_NUM_10
+#define DISPLAY_BACKLIGHT_PIN GPIO_NUM_NC // Backlight not PWM-controlled until its wiring is confirmed
 #define DISPLAY_BACKLIGHT_OUTPUT_INVERT false
 
 // Sin CS
-#define DISPLAY_CS_PIN GPIO_NUM_NC
+#define DISPLAY_CS_PIN GPIO_NUM_10
 
 #define DISPLAY_SPI_MODE 0
 

@@ -13,6 +13,13 @@
 
 #define TAG "ZeroEsp32s3"
 
+// The display backlight is not assigned to a GPIO yet. Keep the screen CS
+// pin (GPIO10) dedicated to chip-select until the physical BL wiring is known.
+class ZeroFixedBacklight : public Backlight {
+protected:
+    void SetBrightnessImpl(uint8_t) override {}
+};
+
 class ZeroEsp32s3 : public WifiBoard {
 private:
     Button boot_button_;
@@ -39,7 +46,7 @@ private:
         ESP_LOGI(TAG, "Initializing ST7789 display");
 
         esp_lcd_panel_io_spi_config_t io_config = {};
-        io_config.cs_gpio_num = static_cast<gpio_num_t>(DISPLAY_CS_PIN);
+        io_config.cs_gpio_num = DISPLAY_CS_PIN;
         io_config.dc_gpio_num = DISPLAY_DC_PIN;
         io_config.spi_mode = DISPLAY_SPI_MODE;
         io_config.pclk_hz = 40 * 1000 * 1000;
@@ -148,10 +155,7 @@ public:
     }
 
     virtual Backlight* GetBacklight() override {
-        static PwmBacklight backlight(
-            DISPLAY_BACKLIGHT_PIN,
-            DISPLAY_BACKLIGHT_OUTPUT_INVERT
-        );
+        static ZeroFixedBacklight backlight;
 
         return &backlight;
     }
