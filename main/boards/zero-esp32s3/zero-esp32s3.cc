@@ -13,12 +13,24 @@
 #include <string>
 
 #include <esp_log.h>
+#include <esp_heap_caps.h>
 #include <esp_lcd_panel_vendor.h>
 #include <esp_lcd_panel_io.h>
 #include <esp_lcd_panel_ops.h>
 #include <driver/spi_master.h>
 
 #define TAG "ZeroEsp32s3"
+
+// Temporary diagnostics for the ZERO Wi-Fi cache panic. This only reports
+// heap integrity and internal-memory headroom; it does not change allocation policy.
+static void LogZeroHeap(const char* stage) {
+    const size_t free_internal = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    const size_t largest_internal = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    const bool intact = heap_caps_check_integrity_all(true);
+    ESP_LOGI(TAG, "HEAP[%s]: integrity=%s internal_free=%u largest_internal=%u",
+             stage, intact ? "OK" : "CORRUPT",
+             static_cast<unsigned>(free_internal), static_cast<unsigned>(largest_internal));
+}
 
 // The display backlight is wired directly to 3.3V. The 7-pin ST7789 module
 // does not expose CS, so the panel is configured without a CS GPIO.
@@ -209,9 +221,13 @@ public:
         : boot_button_(BOOT_BUTTON_GPIO),
           encoder_(ZERO_ENCODER_A_GPIO, ZERO_ENCODER_B_GPIO),
           status_led_(ZERO_STATUS_LED_GPIO) {
+        LogZeroHeap("before_spi");
         InitializeSpi();
+        LogZeroHeap("after_spi");
         InitializeDisplay();
+        LogZeroHeap("after_display");
         InitializeButtons();
+        LogZeroHeap("after_buttons");
 
         GetBacklight()->RestoreBrightness();
 
