@@ -20,8 +20,8 @@
 
 #define TAG "ZeroEsp32s3"
 
-// The display backlight is not assigned to a GPIO yet. Keep the screen CS
-// pin (GPIO10) dedicated to chip-select until the physical BL wiring is known.
+// The display backlight is wired directly to 3.3V. The 7-pin ST7789 module
+// does not expose CS, so the panel is configured without a CS GPIO.
 class ZeroFixedBacklight : public Backlight {
 protected:
     void SetBrightnessImpl(uint8_t) override {}
