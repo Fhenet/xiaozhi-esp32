@@ -1243,7 +1243,11 @@ def _find_board_config_candidates(board_type: str) -> list[str]:
             branch_lines.append(line)
     finish_branch()
 
-    return candidates
+    # A board may be selected in more than one independent CMake chain
+    # (for example, one chain selects BOARD_DIR and another selects assets).
+    # Keep distinct symbols for shared board directories, but discard repeated
+    # occurrences of the exact same symbol so they do not look ambiguous.
+    return list(dict.fromkeys(candidates))
 
 
 def _extract_board_config_from_sdkconfig_append(sdkconfig_append: list[str]) -> Optional[str]:
