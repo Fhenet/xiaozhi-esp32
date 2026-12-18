@@ -381,7 +381,7 @@ class StartupWakeWordHintTests(unittest.TestCase):
                 bool deleted = false;
             };
             constexpr int LV_OBJ_FLAG_HIDDEN = 1;
-            struct DisplayLockGuard { explicit DisplayLockGuard(void*) {} };
+            struct DisplayLockGuard { explicit DisplayLockGuard(void*) {} explicit operator bool() const { return true; } };
             struct LvglGif {
                 bool IsPlaying() const { return true; }
                 void Start() {}
