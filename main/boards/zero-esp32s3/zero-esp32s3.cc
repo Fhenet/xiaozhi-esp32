@@ -100,6 +100,7 @@ private:
 class ZeroEsp32s3 : public WifiBoard {
 private:
     Button boot_button_;
+    Button listen_button_;
     Knob encoder_;
     ZeroEmotionLed status_led_;
     Display* display_ = nullptr;
@@ -198,6 +199,12 @@ private:
             app.ToggleChatState();
         });
 
+        // External momentary button: one click starts listening; the next stops it.
+        // It is intentionally separate from BOOT, which remains available for Wi-Fi setup/programming.
+        listen_button_.OnClick([]() {
+            Application::GetInstance().ToggleChatState();
+        });
+
         // KY-040 rotation adjusts speaker volume only; it never changes screen expressions.
         encoder_.OnRotate([this](bool clockwise) {
             Application::GetInstance().Schedule([this, clockwise]() {
@@ -219,6 +226,7 @@ private:
 public:
     ZeroEsp32s3()
         : boot_button_(BOOT_BUTTON_GPIO),
+          listen_button_(ZERO_LISTEN_BUTTON_GPIO),
           encoder_(ZERO_ENCODER_A_GPIO, ZERO_ENCODER_B_GPIO),
           status_led_(ZERO_STATUS_LED_GPIO) {
         LogZeroHeap("before_spi");
