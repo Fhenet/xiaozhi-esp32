@@ -37,6 +37,8 @@
 // ================= BUTTONS / ENCODER =================
 
 #define BOOT_BUTTON_GPIO GPIO_NUM_0
+// External momentary listen toggle button (GPIO wiring reserved; handler integration pending).
+#define ZERO_LISTEN_BUTTON_GPIO GPIO_NUM_14
 #define TOUCH_BUTTON_GPIO GPIO_NUM_NC
 #define VOLUME_UP_BUTTON_GPIO GPIO_NUM_NC
 #define VOLUME_DOWN_BUTTON_GPIO GPIO_NUM_NC
