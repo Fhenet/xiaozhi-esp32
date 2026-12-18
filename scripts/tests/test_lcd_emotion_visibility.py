@@ -102,7 +102,7 @@ struct LvglGif {
     const Image* image_dsc() const { return &frame; }
     void SetFrameCallback(std::function<void()>) {}
 };
-struct DisplayLockGuard { explicit DisplayLockGuard(void*) {} };
+struct DisplayLockGuard { explicit DisplayLockGuard(void*) {} explicit operator bool() const { return true; } };
 class LcdDisplay {
 public:
     bool setup_ui_called_ = true;
