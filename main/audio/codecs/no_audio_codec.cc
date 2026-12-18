@@ -248,9 +248,34 @@ int NoAudioCodec::Read(int16_t* dest, int samples) {
     }
 
     samples = bytes_read / sizeof(int32_t);
+    uint32_t raw_peak = 0;
+    uint32_t pcm_peak = 0;
+    uint32_t nonzero_samples = 0;
     for (int i = 0; i < samples; i++) {
+        const int64_t raw = bit32_buffer[i];
+        const uint32_t raw_magnitude = static_cast<uint32_t>(raw < 0 ? -raw : raw);
+        if (raw_magnitude > raw_peak) {
+            raw_peak = raw_magnitude;
+        }
+
         int32_t value = bit32_buffer[i] >> 12;
         dest[i] = (value > INT16_MAX) ? INT16_MAX : (value < -INT16_MAX) ? -INT16_MAX : (int16_t)value;
+        const uint32_t pcm_magnitude = static_cast<uint32_t>(dest[i] < 0 ? -static_cast<int32_t>(dest[i]) : dest[i]);
+        if (pcm_magnitude > pcm_peak) {
+            pcm_peak = pcm_magnitude;
+        }
+        if (dest[i] != 0) {
+            ++nonzero_samples;
+        }
+    }
+
+    // One diagnostic line per 100 successful reads; no audio data is recorded.
+    static uint32_t diagnostic_read_count = 0;
+    if (++diagnostic_read_count >= 100) {
+        diagnostic_read_count = 0;
+        ESP_LOGI(TAG, "MIC_DIAG samples=%d raw_peak=%u pcm_peak=%u nonzero=%u",
+                 samples, static_cast<unsigned>(raw_peak),
+                 static_cast<unsigned>(pcm_peak), static_cast<unsigned>(nonzero_samples));
     }
     return samples;
 }
