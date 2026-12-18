@@ -1238,6 +1238,8 @@ bool LcdDisplay::SetEmotion(const char* emotion) {
         if (!lock) return false;
         if (gif_controller_) {
             gif_controller_->Stop();
+            // Detach LVGL from the GIF-owned descriptor/canvas before freeing it.
+            lv_image_set_src(emoji_image_, nullptr);
             gif_controller_.reset();
         }
         lv_obj_set_style_text_font(emoji_label_, emotion_font, 0);
@@ -1255,6 +1257,8 @@ bool LcdDisplay::SetEmotion(const char* emotion) {
     // to prevent LVGL from accessing freed image data between operations
     if (gif_controller_) {
         gif_controller_->Stop();
+        // Detach LVGL from the GIF-owned descriptor/canvas before freeing it.
+        lv_image_set_src(emoji_image_, nullptr);
         gif_controller_.reset();
     }
     bool shown = false;
