@@ -293,3 +293,4 @@ public:
 };
 
 DECLARE_BOARD(ZeroEsp32s3);
+// Keep ZERO in the changed-board CI matrix when validating firmware updates.
