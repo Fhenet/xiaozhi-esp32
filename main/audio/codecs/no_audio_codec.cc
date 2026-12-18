@@ -251,6 +251,7 @@ int NoAudioCodec::Read(int16_t* dest, int samples) {
     uint32_t raw_peak = 0;
     uint32_t pcm_peak = 0;
     uint32_t nonzero_samples = 0;
+    uint64_t pcm_sum_squares = 0;
     for (int i = 0; i < samples; i++) {
         const int64_t raw = bit32_buffer[i];
         const uint32_t raw_magnitude = static_cast<uint32_t>(raw < 0 ? -raw : raw);
@@ -264,18 +265,24 @@ int NoAudioCodec::Read(int16_t* dest, int samples) {
         if (pcm_magnitude > pcm_peak) {
             pcm_peak = pcm_magnitude;
         }
+        pcm_sum_squares += static_cast<uint64_t>(static_cast<int32_t>(dest[i]) * static_cast<int32_t>(dest[i]));
         if (dest[i] != 0) {
             ++nonzero_samples;
         }
     }
 
+    const uint32_t pcm_rms = samples > 0
+        ? static_cast<uint32_t>(std::sqrt(static_cast<double>(pcm_sum_squares) / samples))
+        : 0;
+
     // One diagnostic line per 100 successful reads; no audio data is recorded.
     static uint32_t diagnostic_read_count = 0;
     if (++diagnostic_read_count >= 100) {
         diagnostic_read_count = 0;
-        ESP_LOGI(TAG, "MIC_DIAG samples=%d raw_peak=%u pcm_peak=%u nonzero=%u",
+        ESP_LOGI(TAG, "MIC_DIAG samples=%d raw_peak=%u pcm_peak=%u pcm_rms=%u nonzero=%u",
                  samples, static_cast<unsigned>(raw_peak),
-                 static_cast<unsigned>(pcm_peak), static_cast<unsigned>(nonzero_samples));
+                 static_cast<unsigned>(pcm_peak), static_cast<unsigned>(pcm_rms),
+                 static_cast<unsigned>(nonzero_samples));
     }
     return samples;
 }
