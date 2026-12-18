@@ -413,8 +413,9 @@ void LcdDisplay::SetupUI() {
         return;
     }
 
-    Display::SetupUI();  // Mark SetupUI as called
     DisplayLockGuard lock(this);
+    if (!lock) return;
+    Display::SetupUI();  // Mark SetupUI as called
 
     auto lvgl_theme = static_cast<LvglTheme*>(current_theme_);
     auto text_font = lvgl_theme->text_font()->font();
@@ -567,6 +568,7 @@ void LcdDisplay::SetChatMessage(const char* role, const char* content) {
                  role, content);
     }
     DisplayLockGuard lock(this);
+    if (!lock) return;
     if (content_ == nullptr) {
         if (setup_ui_called_) {
             ESP_LOGW(TAG,
@@ -766,6 +768,7 @@ void LcdDisplay::SetChatMessage(const char* role, const char* content) {
 
 void LcdDisplay::SetPreviewImage(std::unique_ptr<LvglImage> image) {
     DisplayLockGuard lock(this);
+    if (!lock) return;
     if (content_ == nullptr) {
         return;
     }
@@ -855,6 +858,7 @@ void LcdDisplay::SetPreviewImage(std::unique_ptr<LvglImage> image) {
 
 void LcdDisplay::RemoveChatMessage(const char* role, const char* content) {
     DisplayLockGuard lock(this);
+    if (!lock) return;
     if (content_ == nullptr || role == nullptr || content == nullptr) {
         return;
     }
@@ -887,6 +891,7 @@ void LcdDisplay::RemoveChatMessage(const char* role, const char* content) {
 
 void LcdDisplay::ClearChatMessages() {
     DisplayLockGuard lock(this);
+    if (!lock) return;
     if (content_ == nullptr) {
         return;
     }
@@ -909,8 +914,9 @@ void LcdDisplay::SetupUI() {
         return;
     }
 
-    Display::SetupUI();  // Mark SetupUI as called
     DisplayLockGuard lock(this);
+    if (!lock) return;
+    Display::SetupUI();  // Mark SetupUI as called
     LvglTheme* lvgl_theme = static_cast<LvglTheme*>(current_theme_);
     auto text_font = lvgl_theme->text_font()->font();
     auto icon_font = lvgl_theme->icon_font()->font();
@@ -1100,6 +1106,7 @@ void LcdDisplay::SetupUI() {
 
 void LcdDisplay::SetPreviewImage(std::unique_ptr<LvglImage> image) {
     DisplayLockGuard lock(this);
+    if (!lock) return;
     if (preview_image_ == nullptr) {
         ESP_LOGE(TAG, "Preview image is not initialized");
         return;
@@ -1140,6 +1147,7 @@ void LcdDisplay::SetChatMessage(const char* role, const char* content) {
                  role, content);
     }
     DisplayLockGuard lock(this);
+    if (!lock) return;
     if (chat_message_label_ == nullptr) {
         if (setup_ui_called_) {
             ESP_LOGW(TAG,
@@ -1170,6 +1178,7 @@ void LcdDisplay::SetChatMessage(const char* role, const char* content) {
 
 void LcdDisplay::RemoveChatMessage(const char* role, const char* content) {
     DisplayLockGuard lock(this);
+    if (!lock) return;
     if (chat_message_label_ == nullptr || content == nullptr ||
         strcmp(lv_label_get_text(chat_message_label_), content) != 0) {
         return;
@@ -1184,6 +1193,7 @@ void LcdDisplay::RemoveChatMessage(const char* role, const char* content) {
 
 void LcdDisplay::ClearChatMessages() {
     DisplayLockGuard lock(this);
+    if (!lock) return;
     // In non-wechat mode, just clear the chat message label and hide the bar
     if (chat_message_label_ != nullptr) {
         lv_label_set_text(chat_message_label_, "");
@@ -1224,6 +1234,7 @@ bool LcdDisplay::SetEmotion(const char* emotion) {
             return false;
         }
         DisplayLockGuard lock(this);
+        if (!lock) return false;
         if (gif_controller_) {
             gif_controller_->Stop();
             gif_controller_.reset();
@@ -1238,6 +1249,7 @@ bool LcdDisplay::SetEmotion(const char* emotion) {
     }
 
     DisplayLockGuard lock(this);
+    if (!lock) return false;
     // Stop any running GIF animation in the same lock scope as setting new image
     // to prevent LVGL from accessing freed image data between operations
     if (gif_controller_) {
@@ -1295,6 +1307,7 @@ bool LcdDisplay::SetEmotion(const char* emotion) {
 
 void LcdDisplay::SetTheme(Theme* theme) {
     DisplayLockGuard lock(this);
+    if (!lock) return;
 
     auto lvgl_theme = static_cast<LvglTheme*>(theme);
 
@@ -1439,6 +1452,7 @@ void LcdDisplay::SetTheme(Theme* theme) {
 
 void LcdDisplay::SetHideSubtitle(bool hide) {
     DisplayLockGuard lock(this);
+    if (!lock) return;
     hide_subtitle_ = hide;
 
     // Immediately update UI visibility based on the setting
