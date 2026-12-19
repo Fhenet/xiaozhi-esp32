@@ -261,7 +261,7 @@ int NoAudioCodec::Read(int16_t* dest, int samples) {
 
         // INMP441 signal alignment measured on ZERO: discard the low 8 padding bits.
         // The resulting 16-bit window carries the microphone signal into PCM for AFE.
-        const int32_t value = bit32_buffer[i] >> 8;
+        const int32_t value = static_cast<int16_t>(bit32_buffer[i]);
         dest[i] = static_cast<int16_t>(value);
         const uint32_t pcm_magnitude = static_cast<uint32_t>(dest[i] < 0 ? -static_cast<int32_t>(dest[i]) : dest[i]);
         if (pcm_magnitude > pcm_peak) {
