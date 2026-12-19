@@ -271,6 +271,15 @@ void AfeAudioEngine::Feed(std::vector<int16_t>&& data) {
     }
     input_buffer_.insert(input_buffer_.end(), data.begin(), data.end());
     size_t chunk_size = afe_iface_->get_feed_chunksize(afe_data_) * codec_->input_channels();
+    static uint32_t feed_diag_count = 0;
+    if (++feed_diag_count >= 100) {
+        feed_diag_count = 0;
+        ESP_LOGI(TAG, "AFE_FEED samples=%u buffered=%u chunk=%u active=0x%lx",
+                 static_cast<unsigned>(data.size()),
+                 static_cast<unsigned>(input_buffer_.size()),
+                 static_cast<unsigned>(chunk_size),
+                 static_cast<unsigned long>(xEventGroupGetBits(event_group_)));
+    }
     while (input_buffer_.size() >= chunk_size) {
         afe_iface_->feed(afe_data_, input_buffer_.data());
         input_buffer_.erase(input_buffer_.begin(), input_buffer_.begin() + chunk_size);
@@ -444,10 +453,22 @@ void AfeAudioEngine::ProcessingTask() {
             continue;
         }
         if (result == nullptr || result->ret_value == ESP_FAIL) {
-            if (result != nullptr) {
-                ESP_LOGW(TAG, "AFE fetch failed: %d", result->ret_value);
+            static uint32_t fetch_error_diag_count = 0;
+            if (++fetch_error_diag_count >= 20) {
+                fetch_error_diag_count = 0;
+                ESP_LOGW(TAG, "AFE_FETCH_FAIL result=%p ret=%d",
+                         result, result != nullptr ? result->ret_value : -999);
             }
             continue;
+        }
+
+        static uint32_t fetch_diag_count = 0;
+        if (++fetch_diag_count >= 100) {
+            fetch_diag_count = 0;
+            ESP_LOGI(TAG, "AFE_FETCH_OK ret=%d data_bytes=%u vad=%d wake=%d",
+                     result->ret_value, static_cast<unsigned>(result->data_size),
+                     static_cast<int>(result->vad_state),
+                     static_cast<int>(result->wakeup_state));
         }
 
         EventBits_t bits = xEventGroupGetBits(event_group_);

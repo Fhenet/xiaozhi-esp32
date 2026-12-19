@@ -311,8 +311,22 @@ void AudioService::AudioInputTask() {
             int samples = 160;  // 10ms
             std::vector<int16_t> data;
             if (ReadAudioData(data, 16000, samples)) {
+                static uint32_t input_diag_count = 0;
+                if (++input_diag_count >= 100) {
+                    input_diag_count = 0;
+                    ESP_LOGI(TAG, "AUDIO_INPUT_OK samples=%d bits=0x%lx stack_hwm=%u",
+                             samples, static_cast<unsigned long>(bits),
+                             static_cast<unsigned>(uxTaskGetStackHighWaterMark(nullptr)));
+                }
                 audio_engine_->Feed(std::move(data));
                 continue;
+            } else {
+                static uint32_t input_error_diag_count = 0;
+                if (++input_error_diag_count >= 20) {
+                    input_error_diag_count = 0;
+                    ESP_LOGW(TAG, "AUDIO_INPUT_READ_FAIL bits=0x%lx",
+                             static_cast<unsigned long>(bits));
+                }
             }
         }
 

@@ -1196,6 +1196,8 @@ void Application::HideStartupWakeWordHint() {
 }
 
 void Application::StartListeningAudio() {
+    ESP_LOGI(TAG, "ZERO_LISTENING_START mode=%d state=%d",
+             static_cast<int>(listening_mode_), static_cast<int>(GetDeviceState()));
     // Runs in the main loop, either directly from HandleStateChangedEvent or
     // deferred via MAIN_EVENT_PLAYBACK_DRAINED once the playback queue drains.
     if (GetDeviceState() != kDeviceStateListening) {
