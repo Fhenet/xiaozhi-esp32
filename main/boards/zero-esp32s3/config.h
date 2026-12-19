@@ -86,4 +86,4 @@
 
 #endif // _BOARD_CONFIG_H_
 
-// Rebuild isolated loopback test after source fix.
+// Rebuild isolated loopback test after raw low-16-bit alignment diagnostic.
