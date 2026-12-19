@@ -3,6 +3,9 @@
 
 #include <driver/gpio.h>
 
+// TEMPORARY: only the zero-mic-loopback-test branch enables this standalone test.
+#define ZERO_MIC_LOOPBACK_TEST 1
+
 // ================= AUDIO =================
 
 #define AUDIO_INPUT_SAMPLE_RATE 16000
