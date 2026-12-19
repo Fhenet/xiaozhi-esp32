@@ -259,9 +259,10 @@ int NoAudioCodec::Read(int16_t* dest, int samples) {
             raw_peak = raw_magnitude;
         }
 
-        // INMP441 provides 24-bit signed audio in a 32-bit I2S slot; keep the upper 16 PCM bits.
-        int32_t value = bit32_buffer[i] >> 16;
-        dest[i] = (value > INT16_MAX) ? INT16_MAX : (value < -INT16_MAX) ? -INT16_MAX : (int16_t)value;
+        // INMP441 signal alignment measured on ZERO: discard the low 8 padding bits.
+        // The resulting 16-bit window carries the microphone signal into PCM for AFE.
+        const int32_t value = bit32_buffer[i] >> 8;
+        dest[i] = static_cast<int16_t>(value);
         const uint32_t pcm_magnitude = static_cast<uint32_t>(dest[i] < 0 ? -static_cast<int32_t>(dest[i]) : dest[i]);
         if (pcm_magnitude > pcm_peak) {
             pcm_peak = pcm_magnitude;
