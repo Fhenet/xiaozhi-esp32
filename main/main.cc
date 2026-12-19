@@ -53,8 +53,11 @@ static void RunZeroMicLoopbackTest() {
     uint32_t read_ok = 0;
     uint32_t read_fail = 0;
 
-    codec.EnableInput(true);
-    codec.EnableOutput(true);
+    // Call through the public AudioCodec interface; NoAudioCodec overrides these
+    // methods as protected implementation details.
+    AudioCodec& audio = codec;
+    audio.EnableInput(true);
+    audio.EnableOutput(true);
     ESP_LOGI(TAG, "LOOPBACK_ACTIVE delay_ms=150 volume=35%% duration_s=45");
     ESP_LOGI(TAG, "Speak near the INMP441; your voice should return through the speaker.");
 
@@ -87,8 +90,8 @@ static void RunZeroMicLoopbackTest() {
         }
     }
 
-    codec.EnableInput(false);
-    codec.EnableOutput(false);
+    audio.EnableInput(false);
+    audio.EnableOutput(false);
     codec.SetOutputVolume(saved_volume);
     ESP_LOGI(TAG, "LOOPBACK_FINISHED settings_restored=true");
 }
