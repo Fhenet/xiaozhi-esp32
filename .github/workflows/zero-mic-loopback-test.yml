@@ -7,6 +7,7 @@ on:
     paths:
       - "main/boards/zero-esp32s3/config.h"
       - "main/main.cc"
+      - "main/audio/codecs/no_audio_codec.cc"
   workflow_dispatch:
 
 permissions:
