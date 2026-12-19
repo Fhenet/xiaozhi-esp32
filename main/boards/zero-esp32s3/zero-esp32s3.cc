@@ -209,6 +209,7 @@ private:
 
         // KY-040 push switch: show the synchronized local time without changing chat state.
         encoder_button_.OnClick([this]() {
+            Application::GetInstance().WakeFromIdle();
             const std::time_t now = std::time(nullptr);
             std::tm local_time = {};
             char time_text[16] = {};
@@ -222,6 +223,7 @@ private:
 
         // KY-040 rotation adjusts speaker volume only; it never changes screen expressions.
         encoder_.OnRotate([this](bool clockwise) {
+            Application::GetInstance().WakeFromIdle();
             Application::GetInstance().Schedule([this, clockwise]() {
                 auto codec = GetAudioCodec();
                 if (codec == nullptr) {
