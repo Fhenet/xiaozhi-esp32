@@ -85,3 +85,5 @@
 #define DISPLAY_SPI_MODE 3
 
 #endif // _BOARD_CONFIG_H_
+
+// Rebuild isolated loopback test after source fix.
