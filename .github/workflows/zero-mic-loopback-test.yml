@@ -1,0 +1,34 @@
+name: ZERO temporary microphone loopback test
+
+on:
+  push:
+    branches:
+      - zero-mic-loopback-test
+    paths:
+      - "main/boards/zero-esp32s3/config.h"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-zero-loopback:
+    runs-on: ubuntu-latest
+    container:
+      image: espressif/idf:release-v6.1
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Build temporary ZERO loopback firmware
+        shell: bash
+        run: |
+          source "$IDF_PATH/export.sh"
+          python scripts/build.py zero-esp32s3 --name mic-loopback-test --language es-ES
+
+      - name: Upload temporary firmware
+        uses: actions/upload-artifact@v7
+        with:
+          name: zero-mic-loopback-${{ github.sha }}
+          path: build/merged-binary.bin
+          if-no-files-found: error
