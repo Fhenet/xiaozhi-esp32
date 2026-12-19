@@ -6,6 +6,7 @@ on:
       - zero-mic-loopback-test
     paths:
       - "main/boards/zero-esp32s3/config.h"
+      - "main/main.cc"
   workflow_dispatch:
 
 permissions:
