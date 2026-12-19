@@ -428,6 +428,15 @@ void Application::CheckAssetsVersion() {
     }
 
     Settings settings("assets", true);
+#if CONFIG_BOARD_TYPE_ZERO_ESP32S3
+    // ZERO's board-owned asset pack contains its custom UI resources. A remote assets
+    // download replaces the entire assets partition, so never let a generic Xiaozhi
+    // assets update overwrite ZERO's reviewed pack. Clear any URL saved by older firmware.
+    if (!settings.GetString("download_url").empty()) {
+        ESP_LOGW(TAG, "Ignoring remote assets update on ZERO to preserve its custom asset pack");
+        settings.EraseKey("download_url");
+    }
+#else
     // Check if there is a new assets need to be downloaded
     std::string download_url = settings.GetString("download_url");
 
@@ -464,6 +473,7 @@ void Application::CheckAssetsVersion() {
             return;
         }
     }
+#endif
 
     // Apply assets
     assets.Apply();
