@@ -42,8 +42,8 @@ static void RunZeroMicLoopbackTest() {
     const int saved_volume = codec.output_volume();
     codec.SetOutputVolume(35);  // Low, temporary monitoring level; restored at test end.
 
-    constexpr size_t kBlockSamples = 160;       // 10 ms at 16 kHz
-    constexpr size_t kDelaySamples = 2400;      // 150 ms at 16 kHz
+    constexpr size_t kBlockSamples = 160;         // 10 ms at 16 kHz
+    constexpr size_t kDelaySamples = 2400;        // 150 ms at 16 kHz
     constexpr int64_t kTestDurationUs = 45000000; // 45 seconds
 
     std::vector<int16_t> input(kBlockSamples, 0);
@@ -93,6 +93,8 @@ static void RunZeroMicLoopbackTest() {
     ESP_LOGI(TAG, "LOOPBACK_FINISHED settings_restored=true");
 }
 
+#else
+#include "application.h"
 #endif
 
 #define TAG_MAIN "main"
@@ -115,7 +117,6 @@ extern "C" void app_main(void)
         vTaskDelay(pdMS_TO_TICKS(1000));
     }
 #else
-    #include "application.h"
     auto& app = Application::GetInstance();
     app.Initialize();
     app.Run();  // This function runs the main event loop and never returns
