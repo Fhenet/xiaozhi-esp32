@@ -276,10 +276,34 @@ int NoAudioCodec::Read(int16_t* dest, int samples) {
         ? static_cast<uint32_t>(std::sqrt(static_cast<double>(pcm_sum_squares) / samples))
         : 0;
 
-    // One diagnostic line per 100 successful reads; no audio data is recorded.
+    // Diagnostic only: compare candidate bit alignments without changing the PCM sent to AFE.
     static uint32_t diagnostic_read_count = 0;
     if (++diagnostic_read_count >= 100) {
         diagnostic_read_count = 0;
+        uint32_t peak_shift8 = 0, peak_shift12 = 0, peak_shift14 = 0, peak_shift16 = 0;
+        for (int i = 0; i < samples; ++i) {
+            const int32_t raw = bit32_buffer[i];
+            const int32_t candidates[] = { raw >> 8, raw >> 12, raw >> 14, raw >> 16 };
+            uint32_t* peaks[] = { &peak_shift8, &peak_shift12, &peak_shift14, &peak_shift16 };
+            for (int j = 0; j < 4; ++j) {
+                const uint32_t magnitude = static_cast<uint32_t>(
+                    candidates[j] < 0 ? -static_cast<int64_t>(candidates[j]) : candidates[j]);
+                if (magnitude > *peaks[j]) *peaks[j] = magnitude;
+            }
+        }
+        ESP_LOGI(TAG,
+                 "MIC_RAW samples=%d peak=%u shifts_peak[8,12,14,16]=[%u,%u,%u,%u] first8=[%08lx,%08lx,%08lx,%08lx,%08lx,%08lx,%08lx,%08lx]",
+                 samples, static_cast<unsigned>(raw_peak),
+                 static_cast<unsigned>(peak_shift8), static_cast<unsigned>(peak_shift12),
+                 static_cast<unsigned>(peak_shift14), static_cast<unsigned>(peak_shift16),
+                 static_cast<unsigned long>(static_cast<uint32_t>(bit32_buffer[0])),
+                 static_cast<unsigned long>(static_cast<uint32_t>(bit32_buffer[1])),
+                 static_cast<unsigned long>(static_cast<uint32_t>(bit32_buffer[2])),
+                 static_cast<unsigned long>(static_cast<uint32_t>(bit32_buffer[3])),
+                 static_cast<unsigned long>(static_cast<uint32_t>(bit32_buffer[4])),
+                 static_cast<unsigned long>(static_cast<uint32_t>(bit32_buffer[5])),
+                 static_cast<unsigned long>(static_cast<uint32_t>(bit32_buffer[6])),
+                 static_cast<unsigned long>(static_cast<uint32_t>(bit32_buffer[7])));
         ESP_LOGI(TAG, "MIC_DIAG samples=%d raw_peak=%u pcm_peak=%u pcm_rms=%u nonzero=%u",
                  samples, static_cast<unsigned>(raw_peak),
                  static_cast<unsigned>(pcm_peak), static_cast<unsigned>(pcm_rms),
