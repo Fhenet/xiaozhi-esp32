@@ -300,6 +300,18 @@ void Application::Run() {
             auto display = Board::GetInstance().GetDisplay();
             display->UpdateStatusBar();
 
+            // Visual-only sleep: keep networking, microphone and wake-word detection active.
+            if (GetDeviceState() == kDeviceStateIdle && !sleep_face_active_ &&
+                clock_ticks_ >= ZERO_IDLE_SLEEP_SECONDS) {
+                if (display->SetEmotion("sleepy")) {
+                    sleep_face_active_ = true;
+                    ESP_LOGI(TAG, "ZERO entered visual sleep after %d seconds idle",
+                             ZERO_IDLE_SLEEP_SECONDS);
+                } else {
+                    ESP_LOGW(TAG, "ZERO sleepy GIF is missing from the mounted assets");
+                }
+            }
+
             // Print debug info every 10 seconds
             if (clock_ticks_ % 10 == 0) {
                 SystemInfo::PrintHeapStats();
@@ -831,7 +843,22 @@ void Application::StartListening() { xEventGroupSetBits(event_group_, MAIN_EVENT
 
 void Application::StopListening() { xEventGroupSetBits(event_group_, MAIN_EVENT_STOP_LISTENING); }
 
+void Application::WakeFromIdle() {
+    Schedule([this]() {
+        clock_ticks_ = 0;
+        if (sleep_face_active_ && GetDeviceState() == kDeviceStateIdle) {
+            auto display = Board::GetInstance().GetDisplay();
+            if (display != nullptr) {
+                display->SetEmotion("neutral");
+            }
+            sleep_face_active_ = false;
+            ESP_LOGI(TAG, "ZERO woke from visual sleep");
+        }
+    });
+}
+
 void Application::HandleToggleChatEvent() {
+    WakeFromIdle();
     auto state = GetDeviceState();
 
     if (state == kDeviceStateNotifying) {
@@ -896,6 +923,7 @@ void Application::ContinueOpenAudioChannel(ListeningMode mode) {
 }
 
 void Application::HandleStartListeningEvent() {
+    WakeFromIdle();
     auto state = GetDeviceState();
 
     if (state == kDeviceStateNotifying) {
@@ -949,6 +977,7 @@ void Application::HandleStopListeningEvent() {
 }
 
 void Application::HandleWakeWordDetectedEvent() {
+    WakeFromIdle();
     if (!protocol_) {
         return;
     }
