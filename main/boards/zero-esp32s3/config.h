@@ -4,6 +4,7 @@
 #include <driver/gpio.h>
 
 // TEMPORARY: only the zero-mic-loopback-test branch enables this standalone test.
+// Rebuild trigger after fixing the dedicated workflow's variant selection.
 #define ZERO_MIC_LOOPBACK_TEST 1
 
 // ================= AUDIO =================
