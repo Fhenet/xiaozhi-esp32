@@ -41,6 +41,7 @@ class CiSelectionTests(unittest.TestCase):
 
     def test_common_paths_select_only_the_reviewed_list(self):
         expected = self.load_manifest(self.manifest)
+        expected.extend(v for v in self.variants if v["board"] == "zero-esp32s3")
         for path in (
             "main/application.cc", "main/boards/common/board.cc",
             "main/Kconfig.projbuild", "main/CMakeLists.txt", "main/idf_component.yml",
@@ -66,7 +67,8 @@ class CiSelectionTests(unittest.TestCase):
         for changes in (paths, list(reversed(paths))):
             with self.subTest(changes=changes):
                 selected = build._select_variants_for_changes(self.variants, changes)
-                self.assertEqual(len(selected), 19)
+                self.assertEqual(len(selected), 20)
+                self.assertIn("zero-esp32s3", {v["board"] for v in selected})
                 self.assertIn("otto-robot", {v["board"] for v in selected})
 
     def test_representative_board_changes_do_not_duplicate_default_build(self):
@@ -74,7 +76,8 @@ class CiSelectionTests(unittest.TestCase):
             self.variants,
             ["main/application.cc", "main/boards/bread-compact-wifi/config.h"],
         )
-        self.assertEqual(len(selected), 19)
+        self.assertEqual(len(selected), 20)
+        self.assertIn("zero-esp32s3", {v["board"] for v in selected})
         self.assertEqual(
             sorted(v["name"] for v in selected if v["board"] == "bread-compact-wifi"),
             ["bread-compact-wifi", "bread-compact-wifi-128x64"],

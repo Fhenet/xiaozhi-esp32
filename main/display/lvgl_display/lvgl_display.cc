@@ -25,6 +25,7 @@ LvglDisplay::LvglDisplay() {
             [](void* arg) {
                 LvglDisplay* display = static_cast<LvglDisplay*>(arg);
                 DisplayLockGuard lock(display);
+                if (!lock) return;
                 lv_obj_add_flag(display->notification_label_, LV_OBJ_FLAG_HIDDEN);
                 lv_obj_remove_flag(display->status_label_, LV_OBJ_FLAG_HIDDEN);
             },
@@ -50,6 +51,7 @@ bool LvglDisplay::SetTextFont(std::shared_ptr<LvglFont> text_font) {
     }
 
     DisplayLockGuard lock(this);
+    if (!lock) return false;
     auto& theme_manager = LvglThemeManager::GetInstance();
     auto light_theme = theme_manager.GetTheme("light");
     auto dark_theme = theme_manager.GetTheme("dark");
@@ -111,6 +113,7 @@ void LvglDisplay::ClearTextGlyphs() {
         return;
     }
     DisplayLockGuard lock(this);
+    if (!lock) return;
     dynamic_glyph_cache_->Clear();
 }
 
@@ -148,6 +151,7 @@ void LvglDisplay::SetStatus(const char* status) {
         ESP_LOGW(TAG, "SetStatus('%s') called before SetupUI() - message will be lost!", status);
     }
     DisplayLockGuard lock(this);
+    if (!lock) return;
     if (status_label_ == nullptr) {
         if (setup_ui_called_) {
             ESP_LOGW(TAG,
@@ -174,6 +178,7 @@ void LvglDisplay::ShowNotification(const char* notification, int duration_ms) {
                  notification);
     }
     DisplayLockGuard lock(this);
+    if (!lock) return;
     if (notification_label_ == nullptr) {
         if (setup_ui_called_) {
             ESP_LOGW(TAG,
@@ -199,6 +204,7 @@ void LvglDisplay::UpdateStatusBar(bool update_all) {
     // Update mute icon
     {
         DisplayLockGuard lock(this);
+        if (!lock) return;
         if (mute_label_ == nullptr) {
             return;
         }
@@ -259,6 +265,7 @@ void LvglDisplay::UpdateStatusBar(bool update_all) {
             icon = levels[level_index];
         }
         DisplayLockGuard lock(this);
+        if (!lock) return;
         if (battery_label_ != nullptr && battery_icon_ != icon) {
             battery_icon_ = icon;
             lv_label_set_text(battery_label_, battery_icon_);
@@ -297,6 +304,7 @@ void LvglDisplay::UpdateStatusBar(bool update_all) {
             icon = board.GetNetworkStateIcon();
             if (network_label_ != nullptr && icon != nullptr && network_icon_ != icon) {
                 DisplayLockGuard lock(this);
+                if (!lock) return;
                 network_icon_ = icon;
                 lv_label_set_text(network_label_, network_icon_);
             }
@@ -321,6 +329,7 @@ void LvglDisplay::SetPowerSaveMode(bool on) {
 bool LvglDisplay::SnapshotToJpeg(std::string& jpeg_data, int quality) {
 #if CONFIG_LV_USE_SNAPSHOT
     DisplayLockGuard lock(this);
+    if (!lock) return false;
 
     lv_obj_t* screen = lv_screen_active();
     lv_draw_buf_t* draw_buffer = lv_snapshot_take(screen, LV_COLOR_FORMAT_RGB565);

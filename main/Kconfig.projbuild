@@ -8,6 +8,7 @@ config OTA_URL
 
 choice
     prompt "Flash Assets"
+    default FLASH_CUSTOM_ASSETS if BOARD_TYPE_ZERO_ESP32S3
     default FLASH_DEFAULT_ASSETS if !USE_EMOTE_MESSAGE_STYLE
     default FLASH_EXPRESSION_ASSETS if USE_EMOTE_MESSAGE_STYLE
     help
@@ -28,6 +29,7 @@ endchoice
 config CUSTOM_ASSETS_FILE
     depends on FLASH_CUSTOM_ASSETS
     string "Custom Assets File"
+    default "boards/zero-esp32s3/zero-assets.bin.gz.b64" if BOARD_TYPE_ZERO_ESP32S3
     default "assets.bin"
     help
         The custom assets file to flash.
@@ -671,7 +673,7 @@ choice BOARD_TYPE
         bool "Zectrix S3 ePaper 4.2"
         depends on IDF_TARGET_ESP32S3
     config BOARD_TYPE_ZERO_ESP32S3
-        bool "ZERO - Asistente Digital"
+        bool "ZERO custom ESP32-S3 (Waveshare ESP32-S3-DEV-KIT-N16R8)"
         depends on IDF_TARGET_ESP32S3
     config BOARD_TYPE_ZHENGCHEN_1_54TFT_ML307
         bool "Zhengchen 1.54-inch TFT ML307 (征辰科技)"

@@ -248,9 +248,66 @@ int NoAudioCodec::Read(int16_t* dest, int samples) {
     }
 
     samples = bytes_read / sizeof(int32_t);
+    uint32_t raw_peak = 0;
+    uint32_t pcm_peak = 0;
+    uint32_t nonzero_samples = 0;
+    uint64_t pcm_sum_squares = 0;
     for (int i = 0; i < samples; i++) {
-        int32_t value = bit32_buffer[i] >> 12;
+        const int64_t raw = bit32_buffer[i];
+        const uint32_t raw_magnitude = static_cast<uint32_t>(raw < 0 ? -raw : raw);
+        if (raw_magnitude > raw_peak) {
+            raw_peak = raw_magnitude;
+        }
+
+        // INMP441 provides 24-bit signed audio in a 32-bit I2S slot; keep the upper 16 PCM bits.
+        int32_t value = bit32_buffer[i] >> 16;
         dest[i] = (value > INT16_MAX) ? INT16_MAX : (value < -INT16_MAX) ? -INT16_MAX : (int16_t)value;
+        const uint32_t pcm_magnitude = static_cast<uint32_t>(dest[i] < 0 ? -static_cast<int32_t>(dest[i]) : dest[i]);
+        if (pcm_magnitude > pcm_peak) {
+            pcm_peak = pcm_magnitude;
+        }
+        pcm_sum_squares += static_cast<uint64_t>(static_cast<int32_t>(dest[i]) * static_cast<int32_t>(dest[i]));
+        if (dest[i] != 0) {
+            ++nonzero_samples;
+        }
+    }
+
+    const uint32_t pcm_rms = samples > 0
+        ? static_cast<uint32_t>(std::sqrt(static_cast<double>(pcm_sum_squares) / samples))
+        : 0;
+
+    // Diagnostic only: compare candidate bit alignments without changing the PCM sent to AFE.
+    static uint32_t diagnostic_read_count = 0;
+    if (++diagnostic_read_count >= 100) {
+        diagnostic_read_count = 0;
+        uint32_t peak_shift8 = 0, peak_shift12 = 0, peak_shift14 = 0, peak_shift16 = 0;
+        for (int i = 0; i < samples; ++i) {
+            const int32_t raw = bit32_buffer[i];
+            const int32_t candidates[] = { raw >> 8, raw >> 12, raw >> 14, raw >> 16 };
+            uint32_t* peaks[] = { &peak_shift8, &peak_shift12, &peak_shift14, &peak_shift16 };
+            for (int j = 0; j < 4; ++j) {
+                const uint32_t magnitude = static_cast<uint32_t>(
+                    candidates[j] < 0 ? -static_cast<int64_t>(candidates[j]) : candidates[j]);
+                if (magnitude > *peaks[j]) *peaks[j] = magnitude;
+            }
+        }
+        ESP_LOGI(TAG,
+                 "MIC_RAW samples=%d peak=%u shifts_peak[8,12,14,16]=[%u,%u,%u,%u] first8=[%08lx,%08lx,%08lx,%08lx,%08lx,%08lx,%08lx,%08lx]",
+                 samples, static_cast<unsigned>(raw_peak),
+                 static_cast<unsigned>(peak_shift8), static_cast<unsigned>(peak_shift12),
+                 static_cast<unsigned>(peak_shift14), static_cast<unsigned>(peak_shift16),
+                 static_cast<unsigned long>(static_cast<uint32_t>(bit32_buffer[0])),
+                 static_cast<unsigned long>(static_cast<uint32_t>(bit32_buffer[1])),
+                 static_cast<unsigned long>(static_cast<uint32_t>(bit32_buffer[2])),
+                 static_cast<unsigned long>(static_cast<uint32_t>(bit32_buffer[3])),
+                 static_cast<unsigned long>(static_cast<uint32_t>(bit32_buffer[4])),
+                 static_cast<unsigned long>(static_cast<uint32_t>(bit32_buffer[5])),
+                 static_cast<unsigned long>(static_cast<uint32_t>(bit32_buffer[6])),
+                 static_cast<unsigned long>(static_cast<uint32_t>(bit32_buffer[7])));
+        ESP_LOGI(TAG, "MIC_DIAG samples=%d raw_peak=%u pcm_peak=%u pcm_rms=%u nonzero=%u",
+                 samples, static_cast<unsigned>(raw_peak),
+                 static_cast<unsigned>(pcm_peak), static_cast<unsigned>(pcm_rms),
+                 static_cast<unsigned>(nonzero_samples));
     }
     return samples;
 }

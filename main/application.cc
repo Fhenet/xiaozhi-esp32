@@ -428,6 +428,15 @@ void Application::CheckAssetsVersion() {
     }
 
     Settings settings("assets", true);
+#if CONFIG_BOARD_TYPE_ZERO_ESP32S3
+    // ZERO's board-owned asset pack contains its custom UI resources. A remote assets
+    // download replaces the entire assets partition, so never let a generic Xiaozhi
+    // assets update overwrite ZERO's reviewed pack. Clear any URL saved by older firmware.
+    if (!settings.GetString("download_url").empty()) {
+        ESP_LOGW(TAG, "Ignoring remote assets update on ZERO to preserve its custom asset pack");
+        settings.EraseKey("download_url");
+    }
+#else
     // Check if there is a new assets need to be downloaded
     std::string download_url = settings.GetString("download_url");
 
@@ -464,6 +473,7 @@ void Application::CheckAssetsVersion() {
             return;
         }
     }
+#endif
 
     // Apply assets
     assets.Apply();
@@ -473,9 +483,11 @@ void Application::CheckAssetsVersion() {
     // esp_emote_assets packs (320_240, 360_360, 1024_600) declares it, so on every board that
     // uses one this call fails, logs two errors and leaves whatever face was already up.
     // Fall back to an emotion all three packs do declare.
+    auto led = board.GetLed();
     if (!display->SetEmotion("robot_2")) {
         display->SetEmotion("neutral");
     }
+    led->SetEmotion("neutral");
 }
 
 void Application::CheckNewVersion() {
@@ -709,8 +721,10 @@ void Application::InitializeProtocol() {
         } else if (strcmp(type->valuestring, "llm") == 0) {
             auto emotion = cJSON_GetObjectItem(root, "emotion");
             if (cJSON_IsString(emotion)) {
-                Schedule([display, emotion_str = std::string(emotion->valuestring)]() {
+                auto led = Board::GetInstance().GetLed();
+                Schedule([display, led, emotion_str = std::string(emotion->valuestring)]() {
                     display->SetEmotion(emotion_str.c_str());
+                    led->SetEmotion(emotion_str.c_str());
                 });
             }
         } else if (strcmp(type->valuestring, "mcp") == 0) {
@@ -793,6 +807,7 @@ void Application::Alert(const char* status, const char* message, const char* emo
     auto display = Board::GetInstance().GetDisplay();
     display->SetStatus(status);
     display->SetEmotion(emotion);
+    Board::GetInstance().GetLed()->SetEmotion(emotion);
     display->SetChatMessage("system", message);
     if (!sound.empty()) {
         audio_service_.PlaySound(sound);
@@ -805,6 +820,7 @@ void Application::DismissAlert() {
         auto display = Board::GetInstance().GetDisplay();
         display->SetStatus(Lang::Strings::STANDBY);
         display->SetEmotion("neutral");
+        Board::GetInstance().GetLed()->SetEmotion("neutral");
         display->SetChatMessage("system", "");
     }
 }
@@ -1053,6 +1069,7 @@ void Application::HandleStateChangedEvent() {
                 display->ClearChatMessages();  // Clear messages first
                 display->SetEmotion(
                     "neutral");  // Then set emotion (wechat mode checks child count)
+                Board::GetInstance().GetLed()->SetEmotion("neutral");
             }
             audio_service_.EnableVoiceProcessing(false);
             audio_service_.EnableWakeWordDetection(true);
@@ -1060,11 +1077,13 @@ void Application::HandleStateChangedEvent() {
         case kDeviceStateConnecting:
             display->SetStatus(Lang::Strings::CONNECTING);
             display->SetEmotion("neutral");
+            Board::GetInstance().GetLed()->SetEmotion("neutral");
             display->SetChatMessage("system", "");
             break;
         case kDeviceStateListening:
             display->SetStatus(Lang::Strings::LISTENING);
             display->SetEmotion("neutral");
+            Board::GetInstance().GetLed()->SetEmotion("neutral");
 
             // Make sure the audio processor is running
             if (play_popup_on_listening_ || !audio_service_.IsAudioProcessorRunning()) {
@@ -1187,6 +1206,8 @@ void Application::HideStartupWakeWordHint() {
 }
 
 void Application::StartListeningAudio() {
+    ESP_LOGI(TAG, "ZERO_LISTENING_START mode=%d state=%d",
+             static_cast<int>(listening_mode_), static_cast<int>(GetDeviceState()));
     // Runs in the main loop, either directly from HandleStateChangedEvent or
     // deferred via MAIN_EVENT_PLAYBACK_DRAINED once the playback queue drains.
     if (GetDeviceState() != kDeviceStateListening) {

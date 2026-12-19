@@ -6,6 +6,8 @@ public:
     virtual ~Led() = default;
     // Set the led state based on the device state
     virtual void OnStateChanged() = 0;
+    // Optional semantic emotion channel; displays remain the source of facial animation.
+    virtual void SetEmotion(const char* emotion) { (void)emotion; }
 };
 
 
