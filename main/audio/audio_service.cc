@@ -311,8 +311,22 @@ void AudioService::AudioInputTask() {
             int samples = 160;  // 10ms
             std::vector<int16_t> data;
             if (ReadAudioData(data, 16000, samples)) {
+                static uint32_t input_diag_count = 0;
+                if (++input_diag_count >= 100) {
+                    input_diag_count = 0;
+                    ESP_LOGI(TAG, "AUDIO_INPUT_OK samples=%d bits=0x%lx stack_hwm=%u",
+                             samples, static_cast<unsigned long>(bits),
+                             static_cast<unsigned>(uxTaskGetStackHighWaterMark(nullptr)));
+                }
                 audio_engine_->Feed(std::move(data));
                 continue;
+            } else {
+                static uint32_t input_error_diag_count = 0;
+                if (++input_error_diag_count >= 20) {
+                    input_error_diag_count = 0;
+                    ESP_LOGW(TAG, "AUDIO_INPUT_READ_FAIL bits=0x%lx",
+                             static_cast<unsigned long>(bits));
+                }
             }
         }
 
@@ -490,6 +504,8 @@ void AudioService::OpusCodecTask() {
                     packet->payload.resize(out.encoded_bytes);
 
                     if (task.type == kAudioTaskTypeEncodeToSendQueue) {
+                        const uint32_t encoded_bytes = static_cast<uint32_t>(packet->payload.size());
+                        uint32_t send_queue_depth = 0;
                         {
                             std::lock_guard<std::mutex> lock2(audio_queue_mutex_);
                             /* Never let a full send queue stall encoding: stale realtime
@@ -498,6 +514,14 @@ void AudioService::OpusCodecTask() {
                                 audio_send_queue_.pop_front();
                             }
                             audio_send_queue_.push_back(std::move(packet));
+                            send_queue_depth = static_cast<uint32_t>(audio_send_queue_.size());
+                        }
+                        static uint32_t encoded_send_count = 0;
+                        if (++encoded_send_count % 25 == 0) {
+                            ESP_LOGI(TAG,
+                                     "OPUS_TX_ENCODED packets=%lu opus_bytes=%u pcm_samples=%u queue=%u",
+                                     static_cast<unsigned long>(encoded_send_count), encoded_bytes,
+                                     static_cast<unsigned>(task.pcm.size()), send_queue_depth);
                         }
                         if (callbacks_.on_send_queue_available) {
                             callbacks_.on_send_queue_available();

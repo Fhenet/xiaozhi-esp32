@@ -101,12 +101,18 @@ class StartupAssetsTests(unittest.TestCase):
                     assert(font_loaded == (valid_partition && !pending_update));
                 }
             };
+            class Led {
+            public:
+                void SetEmotion(const char*) {}
+            };
             class Board {
                 Display display_;
+                Led led_;
                 std::function<void(NetworkEvent, const std::string&)> callback_;
             public:
                 static Board& GetInstance() { static Board board; return board; }
                 Display* GetDisplay() { return &display_; }
+                Led* GetLed() { return &led_; }
                 int GetAudioCodec() { return 0; }
                 void SetPowerSaveLevel(PowerSaveLevel) {}
                 void SetNetworkEventCallback(decltype(callback_) callback) {

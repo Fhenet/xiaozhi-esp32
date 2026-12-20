@@ -954,6 +954,11 @@ elseif(CONFIG_BOARD_TYPE_AI_VOX3)
     set(BUILTIN_TEXT_FONT font_noto_sans_basic_20_4)
     set(BUILTIN_ICON_FONT font_material_symbols_20_4)
     set(DEFAULT_EMOJI_COLLECTION noto-color-emoji_64)
+elseif(CONFIG_BOARD_TYPE_ZERO_ESP32S3)
+    set(BOARD_DIR "zero-esp32s3")
+    set(BUILTIN_TEXT_FONT font_noto_sans_basic_20_4)
+    set(BUILTIN_ICON_FONT font_material_symbols_20_4)
+    set(DEFAULT_EMOJI_COLLECTION noto-color-emoji_64)
 elseif(CONFIG_BOARD_TYPE_WK_ESP32S3_DEV)
     set(BOARD_DIR "wk-esp32s3-dev")
     set(BUILTIN_TEXT_FONT font_noto_sans_basic_20_4)
@@ -1526,6 +1531,25 @@ function(get_assets_local_file assets_source assets_local_file_var)
             set(ASSETS_LOCAL_FILE "${assets_source}")
         else()
             set(ASSETS_LOCAL_FILE "${CMAKE_CURRENT_SOURCE_DIR}/${assets_source}")
+        endif()
+
+        # ZERO stores its reviewed assets package compressed in the repository to keep
+        # the Git blob small. Decode it at configure time before the normal model merge.
+        if(ASSETS_LOCAL_FILE MATCHES "\\.gz\\.b64$")
+            set(DECODED_ASSETS_FILE "${CMAKE_BINARY_DIR}/zero_custom_assets.bin")
+            execute_process(
+                COMMAND python "${PROJECT_DIR}/scripts/decode_assets.py"
+                        --input "${ASSETS_LOCAL_FILE}"
+                        --output "${DECODED_ASSETS_FILE}"
+                RESULT_VARIABLE DECODE_RESULT
+                OUTPUT_VARIABLE DECODE_OUTPUT
+                ERROR_VARIABLE DECODE_ERROR
+            )
+            if(NOT DECODE_RESULT EQUAL 0)
+                message(FATAL_ERROR "Failed to decode custom assets: ${DECODE_ERROR}")
+            endif()
+            message(STATUS "${DECODE_OUTPUT}")
+            set(ASSETS_LOCAL_FILE "${DECODED_ASSETS_FILE}")
         endif()
 
         # Check if local file exists

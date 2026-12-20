@@ -532,8 +532,9 @@ void McpServer::AddUserOnlyTools() {
     }
 #endif  // HAVE_LVGL
 
-    // Assets download url (always registered — Settings storage works regardless of partition
-    // layout)
+#if !CONFIG_BOARD_TYPE_ZERO_ESP32S3
+    // Assets download URL (always registered on boards that accept replaceable asset packs).
+    // ZERO keeps a board-owned pack and rejects remote replacement in CheckAssetsVersion().
     AddUserOnlyTool("self.assets.set_download_url", "Set the download url for the assets",
                     PropertyList({Property("url", kPropertyTypeString)}),
                     [](const PropertyList& properties) -> ReturnValue {
@@ -542,4 +543,5 @@ void McpServer::AddUserOnlyTools() {
                         settings.SetString("download_url", url);
                         return true;
                     });
+#endif
 }

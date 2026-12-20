@@ -12,6 +12,9 @@
 #include <esp_network.h>
 #include <esp_log.h>
 #include <esp_mac.h>
+#if CONFIG_BOARD_TYPE_ZERO_ESP32S3
+#include <esp_heap_caps.h>
+#endif
 #include <utility>
 
 #include <material_symbols.h>
@@ -26,6 +29,17 @@ static const char *TAG = "WifiBoard";
 
 // Connection timeout in seconds
 static constexpr int CONNECT_TIMEOUT_SEC = 60;
+
+#if CONFIG_BOARD_TYPE_ZERO_ESP32S3
+static void LogZeroWifiHeap(const char* stage) {
+    const size_t free_internal = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    const size_t largest_internal = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    const bool intact = heap_caps_check_integrity_all(true);
+    ESP_LOGI(TAG, "ZERO HEAP[%s]: integrity=%s internal_free=%u largest_internal=%u",
+             stage, intact ? "OK" : "CORRUPT",
+             static_cast<unsigned>(free_internal), static_cast<unsigned>(largest_internal));
+}
+#endif
 
 WifiBoard::WifiBoard() {
     // Create connection timeout timer
@@ -174,7 +188,13 @@ void WifiBoard::StartWifiConfigMode() {
 #ifdef CONFIG_USE_HOTSPOT_WIFI_PROVISIONING
     auto& wifi_manager = WifiManager::GetInstance();
 
+#if CONFIG_BOARD_TYPE_ZERO_ESP32S3
+    LogZeroWifiHeap("before_start_ap");
+#endif
     wifi_manager.StartConfigAp();
+#if CONFIG_BOARD_TYPE_ZERO_ESP32S3
+    LogZeroWifiHeap("after_start_ap");
+#endif
 
     // Show config prompt after a short delay
     Application::GetInstance().Schedule([&wifi_manager]() {

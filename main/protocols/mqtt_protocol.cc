@@ -134,6 +134,7 @@ bool MqttProtocol::StartMqttClient(bool report_error) {
             cJSON_Delete(root);
             return;
         }
+        ESP_LOGI(TAG, "MQTT_RX_JSON type=%s", type->valuestring);
 
         if (strcmp(type->valuestring, "hello") == 0) {
             ParseServerHello(root);
@@ -212,6 +213,10 @@ bool MqttProtocol::SendText(const std::string& text) {
 
 bool MqttProtocol::SendAudio(std::unique_ptr<AudioStreamPacket> packet) {
     constexpr size_t kAudioHeaderSize = 16;
+    if (packet == nullptr || packet->payload.empty()) {
+        ESP_LOGE(TAG, "MQTT audio uplink rejected: empty packet");
+        return false;
+    }
 
     // Keep the critical section short: only snapshot the channel state here.
     // udp->Send() below may block waiting for the modem, and the UDP receive
@@ -222,10 +227,12 @@ bool MqttProtocol::SendAudio(std::unique_ptr<AudioStreamPacket> packet) {
     {
         std::lock_guard<std::mutex> lock(channel_mutex_);
         if (udp_ == nullptr) {
+            ESP_LOGE(TAG, "MQTT audio uplink failed: UDP channel is null");
             return false;
         }
         if (aes_nonce_.size() != kAudioHeaderSize || packet->payload.size() > UINT16_MAX) {
-            ESP_LOGE(TAG, "Invalid AES nonce or audio payload length: %zu", packet->payload.size());
+            ESP_LOGE(TAG, "Invalid AES nonce or audio payload length: %zu (nonce=%u)",
+                     packet->payload.size(), static_cast<unsigned>(aes_nonce_.size()));
             return false;
         }
         udp = udp_;
@@ -251,7 +258,23 @@ bool MqttProtocol::SendAudio(std::unique_ptr<AudioStreamPacket> packet) {
     }
 
     // Send without holding channel_mutex_ (see above).
-    return udp->Send(encrypted) > 0;
+    const int sent_bytes = udp->Send(encrypted);
+    static uint32_t tx_packets = 0;
+    if (sent_bytes <= 0) {
+        ESP_LOGE(TAG, "MQTT_UDP_AUDIO_TX_FAIL seq=%lu opus_bytes=%u datagram_bytes=%u result=%d",
+                 static_cast<unsigned long>(ntohl(sequence)),
+                 static_cast<unsigned>(packet->payload.size()),
+                 static_cast<unsigned>(encrypted.size()), sent_bytes);
+        return false;
+    }
+    if (++tx_packets % 25 == 0) {
+        ESP_LOGI(TAG, "MQTT_UDP_AUDIO_TX_OK packets=%lu seq=%lu opus_bytes=%u datagram_bytes=%u sent_bytes=%d",
+                 static_cast<unsigned long>(tx_packets),
+                 static_cast<unsigned long>(ntohl(sequence)),
+                 static_cast<unsigned>(packet->payload.size()),
+                 static_cast<unsigned>(encrypted.size()), sent_bytes);
+    }
+    return true;
 }
 
 void MqttProtocol::CloseAudioChannel(bool send_goodbye) {
