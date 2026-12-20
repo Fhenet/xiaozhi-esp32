@@ -22,10 +22,23 @@ bool WebsocketProtocol::Start() {
 }
 
 bool WebsocketProtocol::SendAudio(std::unique_ptr<AudioStreamPacket> packet) {
+    if (packet == nullptr || packet->payload.empty()) {
+        ESP_LOGE(TAG, "Refusing to send an empty audio packet");
+        if (!error_occurred_) {
+            SetError(Lang::Strings::SERVER_ERROR);
+        }
+        return false;
+    }
     if (websocket_ == nullptr || !websocket_->IsConnected()) {
+        ESP_LOGE(TAG, "Audio uplink unavailable: WebSocket is not connected");
+        if (!error_occurred_) {
+            SetError(Lang::Strings::SERVER_NOT_CONNECTED);
+        }
         return false;
     }
 
+    bool sent = false;
+    size_t wire_bytes = packet->payload.size();
     if (version_ == 2) {
         std::string serialized;
         serialized.resize(sizeof(BinaryProtocol2) + packet->payload.size());
@@ -36,8 +49,8 @@ bool WebsocketProtocol::SendAudio(std::unique_ptr<AudioStreamPacket> packet) {
         bp2->timestamp = htonl(packet->timestamp);
         bp2->payload_size = htonl(packet->payload.size());
         memcpy(bp2->payload, packet->payload.data(), packet->payload.size());
-
-        return websocket_->Send(serialized.data(), serialized.size(), true);
+        wire_bytes = serialized.size();
+        sent = websocket_->Send(serialized.data(), serialized.size(), true);
     } else if (version_ == 3) {
         std::string serialized;
         serialized.resize(sizeof(BinaryProtocol3) + packet->payload.size());
@@ -46,11 +59,28 @@ bool WebsocketProtocol::SendAudio(std::unique_ptr<AudioStreamPacket> packet) {
         bp3->reserved = 0;
         bp3->payload_size = htons(packet->payload.size());
         memcpy(bp3->payload, packet->payload.data(), packet->payload.size());
-
-        return websocket_->Send(serialized.data(), serialized.size(), true);
+        wire_bytes = serialized.size();
+        sent = websocket_->Send(serialized.data(), serialized.size(), true);
     } else {
-        return websocket_->Send(packet->payload.data(), packet->payload.size(), true);
+        sent = websocket_->Send(packet->payload.data(), packet->payload.size(), true);
     }
+
+    if (!sent) {
+        ESP_LOGE(TAG, "WebSocket rejected audio packet (version=%d, payload=%u bytes)",
+                 version_, static_cast<unsigned>(packet->payload.size()));
+        if (!error_occurred_) {
+            SetError(Lang::Strings::SERVER_ERROR);
+        }
+        return false;
+    }
+
+    static uint32_t audio_tx_packets = 0;
+    if (++audio_tx_packets % 25 == 0) {
+        ESP_LOGI(TAG, "WS_AUDIO_TX_OK packets=%lu wire_bytes=%u version=%d",
+                 static_cast<unsigned long>(audio_tx_packets),
+                 static_cast<unsigned>(wire_bytes), version_);
+    }
+    return true;
 }
 
 bool WebsocketProtocol::SendText(const std::string& text) {
@@ -143,6 +173,7 @@ bool WebsocketProtocol::OpenAudioChannel() {
             auto root = cJSON_ParseWithLength(data, len);
             auto type = cJSON_GetObjectItem(root, "type");
             if (cJSON_IsString(type)) {
+                ESP_LOGI(TAG, "WS_RX_JSON type=%s", type->valuestring);
                 if (strcmp(type->valuestring, "hello") == 0) {
                     ParseServerHello(root);
                 } else {

@@ -90,7 +90,7 @@ void Protocol::SendWakeWordDetected(const std::string& wake_word) {
     SendText(json);
 }
 
-void Protocol::SendStartListening(ListeningMode mode) {
+bool Protocol::SendStartListening(ListeningMode mode) {
     std::string message = "{\"session_id\":\"" + session_id_ + "\"";
     message += ",\"type\":\"listen\",\"state\":\"start\"";
     if (mode == kListeningModeRealtime) {
@@ -101,7 +101,12 @@ void Protocol::SendStartListening(ListeningMode mode) {
         message += ",\"mode\":\"manual\"";
     }
     message += "}";
-    SendText(message);
+    const bool sent = SendText(message);
+    if (!sent) {
+        ESP_LOGE(TAG, "Failed to send listen/start (mode=%d, session=%s)",
+                 static_cast<int>(mode), session_id_.c_str());
+    }
+    return sent;
 }
 
 void Protocol::SendStopListening() {

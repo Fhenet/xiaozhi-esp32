@@ -1,6 +1,7 @@
 #include "afe_audio_engine.h"
 
 #include <cassert>
+#include <cmath>
 #include <cstring>
 #include <string_view>
 #include <vector>
@@ -528,6 +529,25 @@ void AfeAudioEngine::HandleVoiceResult(const afe_fetch_result_t* result) {
     }
 
     size_t samples = result->data_size / sizeof(int16_t);
+    static uint32_t voice_output_diag_count = 0;
+    if (samples > 0 && ++voice_output_diag_count % 50 == 0) {
+        uint32_t peak = 0;
+        uint64_t sum_squares = 0;
+        for (size_t i = 0; i < samples; ++i) {
+            const int32_t sample = result->data[i];
+            const uint32_t magnitude = static_cast<uint32_t>(
+                sample < 0 ? -sample : sample);
+            if (magnitude > peak) {
+                peak = magnitude;
+            }
+            sum_squares += static_cast<uint64_t>(sample * sample);
+        }
+        const uint32_t rms = static_cast<uint32_t>(
+            std::sqrt(static_cast<double>(sum_squares) / samples));
+        ESP_LOGI(TAG, "AFE_VOICE_OUTPUT samples=%u peak=%u rms=%u vad=%d",
+                 static_cast<unsigned>(samples), static_cast<unsigned>(peak),
+                 static_cast<unsigned>(rms), static_cast<int>(result->vad_state));
+    }
     output_buffer_.insert(output_buffer_.end(), result->data, result->data + samples);
     while (output_buffer_.size() >= static_cast<size_t>(frame_samples_)) {
         if (output_buffer_.size() == static_cast<size_t>(frame_samples_)) {

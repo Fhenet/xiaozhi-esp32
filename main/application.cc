@@ -263,13 +263,35 @@ void Application::Run() {
 
         if (bits & MAIN_EVENT_SEND_AUDIO) {
             while (auto packet = audio_service_.PopPacketFromSendQueue()) {
-                if (protocol_ && !protocol_->SendAudio(std::move(packet))) {
-                    // Drop the remaining packets. Leaving them in the queue would
-                    // stall the Opus codec task (it waits for queue space), which in
-                    // turn deadlocks the whole audio input pipeline, as no new
-                    // MAIN_EVENT_SEND_AUDIO event would ever be triggered again.
-                    while (audio_service_.PopPacketFromSendQueue())
-                        ;
+                if (!protocol_) {
+                    ESP_LOGE(TAG, "Audio uplink has no active protocol; discarding queued audio");
+                    uint32_t dropped = 0;
+                    while (audio_service_.PopPacketFromSendQueue()) {
+                        ++dropped;
+                    }
+                    ESP_LOGW(TAG, "Discarded %lu queued audio packets",
+                             static_cast<unsigned long>(dropped));
+                    if (GetDeviceState() == kDeviceStateListening) {
+                        SetDeviceState(kDeviceStateIdle);
+                    }
+                    break;
+                }
+
+                if (!protocol_->SendAudio(std::move(packet))) {
+                    // A failed uplink must not leave the UI in a false listening state.
+                    uint32_t dropped = 0;
+                    while (audio_service_.PopPacketFromSendQueue()) {
+                        ++dropped;
+                    }
+                    ESP_LOGE(TAG,
+                             "Audio uplink failed; discarded %lu queued packets (state=%d, channel_open=%d)",
+                             static_cast<unsigned long>(dropped),
+                             static_cast<int>(GetDeviceState()),
+                             protocol_->IsAudioChannelOpened());
+                    protocol_->CloseAudioChannel(false);
+                    if (GetDeviceState() == kDeviceStateListening) {
+                        SetDeviceState(kDeviceStateIdle);
+                    }
                     break;
                 }
             }
@@ -1238,17 +1260,38 @@ void Application::HideStartupWakeWordHint() {
 }
 
 void Application::StartListeningAudio() {
-    ESP_LOGI(TAG, "ZERO_LISTENING_START mode=%d state=%d",
-             static_cast<int>(listening_mode_), static_cast<int>(GetDeviceState()));
+    ESP_LOGI(TAG, "ZERO_LISTENING_START mode=%d state=%d channel_open=%d",
+             static_cast<int>(listening_mode_), static_cast<int>(GetDeviceState()),
+             protocol_ != nullptr && protocol_->IsAudioChannelOpened());
     // Runs in the main loop, either directly from HandleStateChangedEvent or
     // deferred via MAIN_EVENT_PLAYBACK_DRAINED once the playback queue drains.
     if (GetDeviceState() != kDeviceStateListening) {
         return;
     }
+    if (!protocol_) {
+        ESP_LOGE(TAG, "Cannot start listening: protocol is not initialized");
+        SetDeviceState(kDeviceStateIdle);
+        return;
+    }
 
-    // Send the start listening command
-    protocol_->SendStartListening(listening_mode_);
+    // Do not start local capture unless the server accepted the listen/start message.
+    if (!protocol_->SendStartListening(listening_mode_)) {
+        ESP_LOGE(TAG, "Listen/start was not sent; closing the audio channel");
+        protocol_->CloseAudioChannel(false);
+        SetDeviceState(kDeviceStateIdle);
+        return;
+    }
+
     audio_service_.EnableVoiceProcessing(true);
+    if (!audio_service_.IsAudioProcessorRunning()) {
+        ESP_LOGE(TAG, "Voice processing did not start; stopping the server listening session");
+        protocol_->SendStopListening();
+        protocol_->CloseAudioChannel(false);
+        SetDeviceState(kDeviceStateIdle);
+        return;
+    }
+    ESP_LOGI(TAG, "ZERO_AUDIO_PROCESSOR_STARTED mode=%d",
+             static_cast<int>(listening_mode_));
 
     ConfigureWakeWordForListening();
 
