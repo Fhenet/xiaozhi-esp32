@@ -249,15 +249,19 @@ int NoAudioCodec::Read(int16_t* dest, int samples) {
 
     samples = bytes_read / sizeof(int32_t);
     uint32_t raw_peak = 0;
+    int32_t raw_min = INT32_MAX;
+    int32_t raw_max = INT32_MIN;
     uint32_t pcm_peak = 0;
     uint32_t nonzero_samples = 0;
     uint64_t pcm_sum_squares = 0;
+    uint32_t raw_hash = 2166136261u;
     for (int i = 0; i < samples; i++) {
-        const int64_t raw = bit32_buffer[i];
-        const uint32_t raw_magnitude = static_cast<uint32_t>(raw < 0 ? -raw : raw);
-        if (raw_magnitude > raw_peak) {
-            raw_peak = raw_magnitude;
-        }
+        const int32_t raw = bit32_buffer[i];
+        const uint32_t raw_magnitude = static_cast<uint32_t>(raw < 0 ? -static_cast<int64_t>(raw) : raw);
+        if (raw_magnitude > raw_peak) raw_peak = raw_magnitude;
+        if (raw < raw_min) raw_min = raw;
+        if (raw > raw_max) raw_max = raw;
+        raw_hash = (raw_hash ^ static_cast<uint32_t>(raw)) * 16777619u;
 
         // Restore ZERO's original INMP441 PCM conversion: shift the 32-bit I2S sample right by 12.
         const int32_t value = bit32_buffer[i] >> 12;
@@ -281,21 +285,31 @@ int NoAudioCodec::Read(int16_t* dest, int samples) {
     if (++diagnostic_read_count >= 100) {
         diagnostic_read_count = 0;
         uint32_t peak_shift8 = 0, peak_shift12 = 0, peak_shift14 = 0, peak_shift16 = 0;
+        uint64_t squares_shift8 = 0, squares_shift12 = 0, squares_shift14 = 0, squares_shift16 = 0;
         for (int i = 0; i < samples; ++i) {
             const int32_t raw = bit32_buffer[i];
             const int32_t candidates[] = { raw >> 8, raw >> 12, raw >> 14, raw >> 16 };
             uint32_t* peaks[] = { &peak_shift8, &peak_shift12, &peak_shift14, &peak_shift16 };
+            uint64_t* squares[] = { &squares_shift8, &squares_shift12, &squares_shift14, &squares_shift16 };
             for (int j = 0; j < 4; ++j) {
                 const uint32_t magnitude = static_cast<uint32_t>(
                     candidates[j] < 0 ? -static_cast<int64_t>(candidates[j]) : candidates[j]);
                 if (magnitude > *peaks[j]) *peaks[j] = magnitude;
+                squares[j] += static_cast<uint64_t>(static_cast<int64_t>(candidates[j]) * candidates[j]);
             }
         }
+        const uint32_t rms_shift8 = samples ? static_cast<uint32_t>(std::sqrt(static_cast<double>(squares_shift8) / samples)) : 0;
+        const uint32_t rms_shift12 = samples ? static_cast<uint32_t>(std::sqrt(static_cast<double>(squares_shift12) / samples)) : 0;
+        const uint32_t rms_shift14 = samples ? static_cast<uint32_t>(std::sqrt(static_cast<double>(squares_shift14) / samples)) : 0;
+        const uint32_t rms_shift16 = samples ? static_cast<uint32_t>(std::sqrt(static_cast<double>(squares_shift16) / samples)) : 0;
         ESP_LOGI(TAG,
-                 "MIC_RAW samples=%d peak=%u shifts_peak[8,12,14,16]=[%u,%u,%u,%u] first8=[%08lx,%08lx,%08lx,%08lx,%08lx,%08lx,%08lx,%08lx]",
-                 samples, static_cast<unsigned>(raw_peak),
+                 "MIC_RAW samples=%d min=%ld max=%ld peak=%u hash=%08lx shifts_peak[8,12,14,16]=[%u,%u,%u,%u] shifts_rms=[%u,%u,%u,%u] first8=[%08lx,%08lx,%08lx,%08lx,%08lx,%08lx,%08lx,%08lx]",
+                 samples, static_cast<long>(raw_min), static_cast<long>(raw_max),
+                 static_cast<unsigned>(raw_peak), static_cast<unsigned long>(raw_hash),
                  static_cast<unsigned>(peak_shift8), static_cast<unsigned>(peak_shift12),
                  static_cast<unsigned>(peak_shift14), static_cast<unsigned>(peak_shift16),
+                 static_cast<unsigned>(rms_shift8), static_cast<unsigned>(rms_shift12),
+                 static_cast<unsigned>(rms_shift14), static_cast<unsigned>(rms_shift16),
                  static_cast<unsigned long>(static_cast<uint32_t>(bit32_buffer[0])),
                  static_cast<unsigned long>(static_cast<uint32_t>(bit32_buffer[1])),
                  static_cast<unsigned long>(static_cast<uint32_t>(bit32_buffer[2])),
