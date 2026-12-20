@@ -245,7 +245,7 @@ int NoAudioCodec::Read(int16_t* dest, int samples) {
     std::vector<int32_t> bit32_buffer(samples);
     const esp_err_t read_err = i2s_channel_read(
         rx_handle_, bit32_buffer.data(), samples * sizeof(int32_t), &bytes_read,
-        pdMS_TO_TICKS(kReadTimeoutMs));
+        kReadTimeoutMs);
     if (read_err != ESP_OK) {
         static uint32_t read_error_count = 0;
         if (++read_error_count <= 5 || read_error_count % 20 == 0) {
