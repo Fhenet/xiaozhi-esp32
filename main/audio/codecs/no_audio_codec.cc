@@ -239,11 +239,33 @@ int NoAudioCodec::Write(const int16_t* data, int samples) {
 }
 
 int NoAudioCodec::Read(int16_t* dest, int samples) {
-    size_t bytes_read;
+    size_t bytes_read = 0;
     constexpr uint32_t kReadTimeoutMs = 200;
 
     std::vector<int32_t> bit32_buffer(samples);
-    if (i2s_channel_read(rx_handle_, bit32_buffer.data(), samples * sizeof(int32_t), &bytes_read, kReadTimeoutMs) != ESP_OK) {
+    const esp_err_t read_err = i2s_channel_read(
+        rx_handle_, bit32_buffer.data(), samples * sizeof(int32_t), &bytes_read,
+        pdMS_TO_TICKS(kReadTimeoutMs));
+    if (read_err != ESP_OK) {
+        static uint32_t read_error_count = 0;
+        if (++read_error_count <= 5 || read_error_count % 20 == 0) {
+            ESP_LOGW(TAG,
+                     "I2S_MIC_READ_ERROR err=%s(0x%x) bytes=%u requested=%u timeout_ms=%u count=%lu",
+                     esp_err_to_name(read_err), static_cast<unsigned>(read_err),
+                     static_cast<unsigned>(bytes_read),
+                     static_cast<unsigned>(samples * sizeof(int32_t)),
+                     static_cast<unsigned>(kReadTimeoutMs),
+                     static_cast<unsigned long>(read_error_count));
+        }
+        return 0;
+    }
+    if (bytes_read == 0) {
+        static uint32_t empty_read_count = 0;
+        if (++empty_read_count <= 5 || empty_read_count % 20 == 0) {
+            ESP_LOGW(TAG, "I2S_MIC_READ_EMPTY bytes=0 requested=%u count=%lu",
+                     static_cast<unsigned>(samples * sizeof(int32_t)),
+                     static_cast<unsigned long>(empty_read_count));
+        }
         return 0;
     }
 
