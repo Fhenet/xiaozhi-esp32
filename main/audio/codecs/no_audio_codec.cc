@@ -8,13 +8,16 @@
 
 #define TAG "NoAudioCodec"
 
-// INMP441 samples arrive in 32-bit I2S words. Keep the production default
-// conservative until hardware diagnostics select the correct alignment.
+// ZERO INMP441: use the alignment exercised by diagnostic build #16.
 #ifndef ZERO_MIC_PCM_SHIFT
-#define ZERO_MIC_PCM_SHIFT 12
+#define ZERO_MIC_PCM_SHIFT 11
 #endif
 
-// The DC blocker is enabled only in the dedicated ZERO loopback diagnostic build.
+// Keep the tested DC blocker enabled in the normal ZERO firmware as well.
+#ifndef ZERO_MIC_DC_FILTER
+#define ZERO_MIC_DC_FILTER 1
+#endif
+back diagnostic build.
 #ifndef ZERO_MIC_DC_FILTER
 #define ZERO_MIC_DC_FILTER 0
 #endif
