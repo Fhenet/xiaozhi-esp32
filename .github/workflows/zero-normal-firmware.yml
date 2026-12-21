@@ -1,3 +1,4 @@
+# Rebuild from the latest ZERO branch tip so mic #16 defaults are included.
 name: ZERO normal firmware (mic #16 settings)
 
 on:
