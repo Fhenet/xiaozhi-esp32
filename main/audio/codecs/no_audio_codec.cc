@@ -1,3 +1,4 @@
+// ZERO normal firmware rebuild marker: retain mic #16 alignment and DC filter settings.
 #include "no_audio_codec.h"
 
 #include <esp_log.h>
