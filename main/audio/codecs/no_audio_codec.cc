@@ -17,10 +17,6 @@
 #ifndef ZERO_MIC_DC_FILTER
 #define ZERO_MIC_DC_FILTER 1
 #endif
-back diagnostic build.
-#ifndef ZERO_MIC_DC_FILTER
-#define ZERO_MIC_DC_FILTER 0
-#endif
 
 
 NoAudioCodec::~NoAudioCodec() {
