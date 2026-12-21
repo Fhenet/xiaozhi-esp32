@@ -1,4 +1,4 @@
-# Rebuild from the latest ZERO branch tip so mic #16 defaults are included.
+# Rebuild from latest ZERO branch tip; includes extended multi-alignment mic diagnostics.
 name: ZERO normal firmware (mic #16 settings)
 
 on:
