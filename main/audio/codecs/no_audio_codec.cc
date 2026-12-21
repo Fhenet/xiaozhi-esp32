@@ -9,9 +9,10 @@
 
 #define TAG "NoAudioCodec"
 
-// ZERO INMP441: use the alignment exercised by diagnostic build #16.
+// ZERO INMP441: preserve the upper 24-bit microphone payload in the 32-bit I2S slot.
+// The previous shift=11 attenuated the already small decoded samples by another 8x.
 #ifndef ZERO_MIC_PCM_SHIFT
-#define ZERO_MIC_PCM_SHIFT 11
+#define ZERO_MIC_PCM_SHIFT 8
 #endif
 
 // Keep the tested DC blocker enabled in the normal ZERO firmware as well.
