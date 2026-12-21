@@ -48,10 +48,14 @@ jobs:
       - name: Verify loopback mode was selected
         shell: bash
         run: |
-          grep -R "ZERO_MIC_LOOPBACK_TEST" build/main/CMakeFiles 2>/dev/null || {
-            echo "Loopback compile definition not found"
+          test -f build/zero_mic_build_mode.txt || {
+            echo "ZERO loopback build marker not found"
             exit 1
           }
+          grep -qx "loopback=1" build/zero_mic_build_mode.txt
+          grep -qx "pcm_shift=${ZERO_MIC_PCM_SHIFT}" build/zero_mic_build_mode.txt
+          test -s build/merged-binary.bin
+          echo "Verified ZERO loopback firmware marker and merged binary"
 
       - name: Upload diagnostic firmware
         uses: actions/upload-artifact@v7
