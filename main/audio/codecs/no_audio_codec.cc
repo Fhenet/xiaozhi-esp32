@@ -13,6 +13,11 @@
 #define ZERO_MIC_PCM_SHIFT 12
 #endif
 
+// The DC blocker is enabled only in the dedicated ZERO loopback diagnostic build.
+#ifndef ZERO_MIC_DC_FILTER
+#define ZERO_MIC_DC_FILTER 0
+#endif
+
 
 NoAudioCodec::~NoAudioCodec() {
     if (rx_handle_ != nullptr) {
@@ -281,8 +286,17 @@ int NoAudioCodec::Read(int16_t* dest, int samples) {
     int32_t raw_min = INT32_MAX;
     int32_t raw_max = INT32_MIN;
     uint32_t pcm_peak = 0;
+    uint32_t filtered_peak = 0;
     uint32_t nonzero_samples = 0;
     uint64_t pcm_sum_squares = 0;
+    uint64_t filtered_sum_squares = 0;
+#if ZERO_MIC_DC_FILTER
+    // First-order DC blocker: y[n] = x[n] - x[n-1] + 0.995*y[n-1].
+    // Q15 arithmetic avoids floating-point work in the audio read path.
+    static int32_t dc_x_previous = 0;
+    static int32_t dc_y_previous = 0;
+    constexpr int32_t kDcAlphaQ15 = 32604; // 0.995 * 32768
+#endif
     uint32_t raw_hash = 2166136261u;
     for (int i = 0; i < samples; i++) {
         const int32_t raw = bit32_buffer[i];
@@ -294,19 +308,40 @@ int NoAudioCodec::Read(int16_t* dest, int samples) {
 
         // The diagnostic firmware can sweep supported alignments without changing board wiring.
         const int32_t value = bit32_buffer[i] >> ZERO_MIC_PCM_SHIFT;
-        dest[i] = (value > INT16_MAX) ? INT16_MAX : (value < -INT16_MAX) ? -INT16_MAX : static_cast<int16_t>(value);
-        const uint32_t pcm_magnitude = static_cast<uint32_t>(dest[i] < 0 ? -static_cast<int32_t>(dest[i]) : dest[i]);
-        if (pcm_magnitude > pcm_peak) {
-            pcm_peak = pcm_magnitude;
-        }
-        pcm_sum_squares += static_cast<uint64_t>(static_cast<int32_t>(dest[i]) * static_cast<int32_t>(dest[i]));
-        if (dest[i] != 0) {
-            ++nonzero_samples;
-        }
+        const int16_t pcm_before_dc = (value > INT16_MAX) ? INT16_MAX
+                                  : (value < -INT16_MAX) ? -INT16_MAX
+                                  : static_cast<int16_t>(value);
+        const uint32_t pcm_magnitude = static_cast<uint32_t>(
+            pcm_before_dc < 0 ? -static_cast<int32_t>(pcm_before_dc) : pcm_before_dc);
+        if (pcm_magnitude > pcm_peak) pcm_peak = pcm_magnitude;
+        pcm_sum_squares += static_cast<uint64_t>(
+            static_cast<int32_t>(pcm_before_dc) * static_cast<int32_t>(pcm_before_dc));
+
+#if ZERO_MIC_DC_FILTER
+        const int64_t dc_y = static_cast<int64_t>(pcm_before_dc) - dc_x_previous
+                           + ((static_cast<int64_t>(kDcAlphaQ15) * dc_y_previous) >> 15);
+        dc_x_previous = pcm_before_dc;
+        dc_y_previous = static_cast<int32_t>(
+            dc_y > INT32_MAX ? INT32_MAX : (dc_y < INT32_MIN ? INT32_MIN : dc_y));
+        const int32_t filtered = dc_y_previous;
+        dest[i] = static_cast<int16_t>(
+            filtered > INT16_MAX ? INT16_MAX : (filtered < -INT16_MAX ? -INT16_MAX : filtered));
+#else
+        dest[i] = pcm_before_dc;
+#endif
+        const uint32_t output_magnitude = static_cast<uint32_t>(
+            dest[i] < 0 ? -static_cast<int32_t>(dest[i]) : dest[i]);
+        if (output_magnitude > filtered_peak) filtered_peak = output_magnitude;
+        filtered_sum_squares += static_cast<uint64_t>(
+            static_cast<int32_t>(dest[i]) * static_cast<int32_t>(dest[i]));
+        if (dest[i] != 0) ++nonzero_samples;
     }
 
     const uint32_t pcm_rms = samples > 0
         ? static_cast<uint32_t>(std::sqrt(static_cast<double>(pcm_sum_squares) / samples))
+        : 0;
+    const uint32_t filtered_rms = samples > 0
+        ? static_cast<uint32_t>(std::sqrt(static_cast<double>(filtered_sum_squares) / samples))
         : 0;
 
     // Diagnostic only: compare candidate bit alignments without changing the PCM sent to AFE.
@@ -347,10 +382,12 @@ int NoAudioCodec::Read(int16_t* dest, int samples) {
                  static_cast<unsigned long>(static_cast<uint32_t>(bit32_buffer[5])),
                  static_cast<unsigned long>(static_cast<uint32_t>(bit32_buffer[6])),
                  static_cast<unsigned long>(static_cast<uint32_t>(bit32_buffer[7])));
-        ESP_LOGI(TAG, "MIC_DIAG samples=%d raw_peak=%u pcm_peak=%u pcm_rms=%u nonzero=%u",
+        ESP_LOGI(TAG,
+                 "MIC_DIAG samples=%d raw_peak=%u pcm_before_dc_peak=%u pcm_before_dc_rms=%u dc_out_peak=%u dc_out_rms=%u nonzero=%u shift=%d dc_filter=%d",
                  samples, static_cast<unsigned>(raw_peak),
                  static_cast<unsigned>(pcm_peak), static_cast<unsigned>(pcm_rms),
-                 static_cast<unsigned>(nonzero_samples));
+                 static_cast<unsigned>(filtered_peak), static_cast<unsigned>(filtered_rms),
+                 static_cast<unsigned>(nonzero_samples), ZERO_MIC_PCM_SHIFT, ZERO_MIC_DC_FILTER);
     }
     return samples;
 }
