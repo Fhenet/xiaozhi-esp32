@@ -372,36 +372,39 @@ int NoAudioCodec::Read(int16_t* dest, int samples) {
     previous_block_hash = raw_hash;
     have_previous_block = true;
 
-    // Diagnostic only: compare candidate bit alignments without changing the PCM sent to AFE.
+    // Diagnostic only: compare multiple signed alignments without changing PCM sent to AFE.
+    // Use int64_t absolute values and double accumulation to avoid signed/unsigned RMS artifacts.
     static uint32_t diagnostic_read_count = 0;
     if (++diagnostic_read_count >= 100) {
         diagnostic_read_count = 0;
-        uint32_t peak_shift8 = 0, peak_shift12 = 0, peak_shift14 = 0, peak_shift16 = 0;
-        uint64_t squares_shift8 = 0, squares_shift12 = 0, squares_shift14 = 0, squares_shift16 = 0;
+        constexpr int kShifts[] = {0, 4, 8, 11, 12, 16};
+        uint32_t candidate_peaks[6] = {};
+        double candidate_squares[6] = {};
         for (int i = 0; i < samples; ++i) {
             const int32_t raw = bit32_buffer[i];
-            const int32_t candidates[] = { raw >> 8, raw >> 12, raw >> 14, raw >> 16 };
-            uint32_t* peaks[] = { &peak_shift8, &peak_shift12, &peak_shift14, &peak_shift16 };
-            uint64_t* squares[] = { &squares_shift8, &squares_shift12, &squares_shift14, &squares_shift16 };
-            for (int j = 0; j < 4; ++j) {
-                const uint32_t magnitude = static_cast<uint32_t>(
-                    candidates[j] < 0 ? -static_cast<int64_t>(candidates[j]) : candidates[j]);
-                if (magnitude > *peaks[j]) *peaks[j] = magnitude;
-                squares[j] += static_cast<uint64_t>(static_cast<int64_t>(candidates[j]) * candidates[j]);
+            for (int j = 0; j < 6; ++j) {
+                const int32_t candidate = raw >> kShifts[j];
+                const int64_t magnitude = candidate < 0 ? -static_cast<int64_t>(candidate) : candidate;
+                if (static_cast<uint64_t>(magnitude) > candidate_peaks[j]) {
+                    candidate_peaks[j] = static_cast<uint32_t>(magnitude);
+                }
+                candidate_squares[j] += static_cast<double>(candidate) * static_cast<double>(candidate);
             }
         }
-        const uint32_t rms_shift8 = samples ? static_cast<uint32_t>(std::sqrt(static_cast<double>(squares_shift8) / samples)) : 0;
-        const uint32_t rms_shift12 = samples ? static_cast<uint32_t>(std::sqrt(static_cast<double>(squares_shift12) / samples)) : 0;
-        const uint32_t rms_shift14 = samples ? static_cast<uint32_t>(std::sqrt(static_cast<double>(squares_shift14) / samples)) : 0;
-        const uint32_t rms_shift16 = samples ? static_cast<uint32_t>(std::sqrt(static_cast<double>(squares_shift16) / samples)) : 0;
+        uint32_t candidate_rms[6] = {};
+        for (int j = 0; j < 6; ++j) {
+            candidate_rms[j] = samples > 0
+                ? static_cast<uint32_t>(std::sqrt(candidate_squares[j] / samples))
+                : 0;
+        }
         ESP_LOGI(TAG,
-                 "MIC_RAW samples=%d min=%ld max=%ld peak=%u hash=%08lx shifts_peak[8,12,14,16]=[%u,%u,%u,%u] shifts_rms=[%u,%u,%u,%u] first8=[%08lx,%08lx,%08lx,%08lx,%08lx,%08lx,%08lx,%08lx]",
+                 "MIC_ALIGN samples=%d raw_min=%ld raw_max=%ld raw_peak=%u peak[s0,s4,s8,s11,s12,s16]=[%u,%u,%u,%u,%u,%u] rms=[%u,%u,%u,%u,%u,%u] first8=[%08lx,%08lx,%08lx,%08lx,%08lx,%08lx,%08lx,%08lx]",
                  samples, static_cast<long>(raw_min), static_cast<long>(raw_max),
-                 static_cast<unsigned>(raw_peak), static_cast<unsigned long>(raw_hash),
-                 static_cast<unsigned>(peak_shift8), static_cast<unsigned>(peak_shift12),
-                 static_cast<unsigned>(peak_shift14), static_cast<unsigned>(peak_shift16),
-                 static_cast<unsigned>(rms_shift8), static_cast<unsigned>(rms_shift12),
-                 static_cast<unsigned>(rms_shift14), static_cast<unsigned>(rms_shift16),
+                 static_cast<unsigned>(raw_peak),
+                 candidate_peaks[0], candidate_peaks[1], candidate_peaks[2],
+                 candidate_peaks[3], candidate_peaks[4], candidate_peaks[5],
+                 candidate_rms[0], candidate_rms[1], candidate_rms[2],
+                 candidate_rms[3], candidate_rms[4], candidate_rms[5],
                  static_cast<unsigned long>(static_cast<uint32_t>(bit32_buffer[0])),
                  static_cast<unsigned long>(static_cast<uint32_t>(bit32_buffer[1])),
                  static_cast<unsigned long>(static_cast<uint32_t>(bit32_buffer[2])),
