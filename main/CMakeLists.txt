@@ -1297,6 +1297,9 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION)
             target_compile_definitions(${COMPONENT_LIB} PRIVATE ZERO_MIC_PCM_SHIFT=$ENV{ZERO_MIC_PCM_SHIFT})
         endif()
         message(STATUS "ZERO microphone loopback test enabled; PCM shift=$ENV{ZERO_MIC_PCM_SHIFT}")
+        # Stable build marker consumed by the dedicated GitHub Actions verification step.
+        file(WRITE "${CMAKE_BINARY_DIR}/zero_mic_build_mode.txt"
+            "loopback=1\npcm_shift=$ENV{ZERO_MIC_PCM_SHIFT}\n")
     endif()
 
     # ESP32-S3 LVGL builtin pool: PSRAM boards allocate it from PSRAM.
