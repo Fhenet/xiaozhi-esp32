@@ -3,7 +3,12 @@
     "target": "esp32s3",
     "builds": [
         {
-            "name": "zero-esp32s3"
+            "name": "zero-esp32s3",
+            "sdkconfig_append": [
+                "CONFIG_FLASH_DEFAULT_ASSETS=n",
+                "CONFIG_FLASH_CUSTOM_ASSETS=y",
+                "CONFIG_CUSTOM_ASSETS_FILE=\"boards/zero-esp32s3/zero-assets.bin.gz.b64\""
+            ]
         }
     ]
 }
