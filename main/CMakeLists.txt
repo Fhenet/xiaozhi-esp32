@@ -1287,6 +1287,18 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION)
                         PRIVATE BUILTIN_TEXT_FONT=${BUILTIN_TEXT_FONT} BUILTIN_ICON_FONT=${BUILTIN_ICON_FONT}
                         PRIVATE TEXT_FONT_SIZE=${TEXT_FONT_SIZE} TEXT_FONT_BPP=${TEXT_FONT_BPP}
                         )
+    # ZERO microphone loopback is opt-in and can never leak into normal firmware.
+    if(DEFINED ENV{ZERO_MIC_LOOPBACK_TEST} AND "$ENV{ZERO_MIC_LOOPBACK_TEST}" STREQUAL "1")
+        target_compile_definitions(${COMPONENT_LIB} PRIVATE ZERO_MIC_LOOPBACK_TEST=1)
+        if(DEFINED ENV{ZERO_MIC_PCM_SHIFT})
+            if(NOT "$ENV{ZERO_MIC_PCM_SHIFT}" MATCHES "^(8|12|14|16)$")
+                message(FATAL_ERROR "ZERO_MIC_PCM_SHIFT must be one of 8, 12, 14, 16")
+            endif()
+            target_compile_definitions(${COMPONENT_LIB} PRIVATE ZERO_MIC_PCM_SHIFT=$ENV{ZERO_MIC_PCM_SHIFT})
+        endif()
+        message(STATUS "ZERO microphone loopback test enabled; PCM shift=$ENV{ZERO_MIC_PCM_SHIFT}")
+    endif()
+
     # ESP32-S3 LVGL builtin pool: PSRAM boards allocate it from PSRAM.
     # Boards that set CONFIG_SPIRAM=n must not keep the 1MB chip-default
     # pool as a .dram0.bss array (build.py also switches those variants
