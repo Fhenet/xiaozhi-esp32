@@ -1291,15 +1291,18 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION)
     if(DEFINED ENV{ZERO_MIC_LOOPBACK_TEST} AND "$ENV{ZERO_MIC_LOOPBACK_TEST}" STREQUAL "1")
         target_compile_definitions(${COMPONENT_LIB} PRIVATE ZERO_MIC_LOOPBACK_TEST=1)
         if(DEFINED ENV{ZERO_MIC_PCM_SHIFT})
-            if(NOT "$ENV{ZERO_MIC_PCM_SHIFT}" MATCHES "^(8|12|14|16)$")
-                message(FATAL_ERROR "ZERO_MIC_PCM_SHIFT must be one of 8, 12, 14, 16")
+            if(NOT "$ENV{ZERO_MIC_PCM_SHIFT}" MATCHES "^(8|11|12|14|16)$")
+                message(FATAL_ERROR "ZERO_MIC_PCM_SHIFT must be one of 8, 11, 12, 14, 16")
             endif()
             target_compile_definitions(${COMPONENT_LIB} PRIVATE ZERO_MIC_PCM_SHIFT=$ENV{ZERO_MIC_PCM_SHIFT})
         endif()
-        message(STATUS "ZERO microphone loopback test enabled; PCM shift=$ENV{ZERO_MIC_PCM_SHIFT}")
+        if(DEFINED ENV{ZERO_MIC_DC_FILTER} AND "$ENV{ZERO_MIC_DC_FILTER}" STREQUAL "1")
+            target_compile_definitions(${COMPONENT_LIB} PRIVATE ZERO_MIC_DC_FILTER=1)
+        endif()
+        message(STATUS "ZERO microphone loopback test enabled; PCM shift=$ENV{ZERO_MIC_PCM_SHIFT}; DC filter=$ENV{ZERO_MIC_DC_FILTER}")
         # Stable build marker consumed by the dedicated GitHub Actions verification step.
         file(WRITE "${CMAKE_BINARY_DIR}/zero_mic_build_mode.txt"
-            "loopback=1\npcm_shift=$ENV{ZERO_MIC_PCM_SHIFT}\n")
+            "loopback=1\npcm_shift=$ENV{ZERO_MIC_PCM_SHIFT}\ndc_filter=$ENV{ZERO_MIC_DC_FILTER}\n")
     endif()
 
     # ESP32-S3 LVGL builtin pool: PSRAM boards allocate it from PSRAM.
