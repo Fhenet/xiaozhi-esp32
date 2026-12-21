@@ -1,6 +1,7 @@
 #include "no_audio_codec.h"
 
 #include <esp_log.h>
+#include <esp_timer.h>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -255,6 +256,7 @@ int NoAudioCodec::Read(int16_t* dest, int samples) {
     constexpr uint32_t kReadTimeoutMs = 200;
 
     std::vector<int32_t> bit32_buffer(samples);
+    const int64_t read_start_us = esp_timer_get_time();
     const esp_err_t read_err = i2s_channel_read(
         rx_handle_, bit32_buffer.data(), samples * sizeof(int32_t), &bytes_read,
         kReadTimeoutMs);
@@ -281,8 +283,11 @@ int NoAudioCodec::Read(int16_t* dest, int samples) {
         return 0;
     }
 
+    const uint32_t read_duration_us = static_cast<uint32_t>(esp_timer_get_time() - read_start_us);
     samples = bytes_read / sizeof(int32_t);
     uint32_t raw_peak = 0;
+    uint32_t raw_changed_samples = 0;
+    uint32_t raw_delta_peak = 0;
     int32_t raw_min = INT32_MAX;
     int32_t raw_max = INT32_MIN;
     uint32_t pcm_peak = 0;
@@ -305,6 +310,12 @@ int NoAudioCodec::Read(int16_t* dest, int samples) {
         if (raw < raw_min) raw_min = raw;
         if (raw > raw_max) raw_max = raw;
         raw_hash = (raw_hash ^ static_cast<uint32_t>(raw)) * 16777619u;
+        if (i > 0) {
+            const int64_t delta = static_cast<int64_t>(raw) - bit32_buffer[i - 1];
+            const uint32_t magnitude = static_cast<uint32_t>(delta < 0 ? -delta : delta);
+            if (magnitude != 0) ++raw_changed_samples;
+            if (magnitude > raw_delta_peak) raw_delta_peak = magnitude;
+        }
 
         // The diagnostic firmware can sweep supported alignments without changing board wiring.
         const int32_t value = bit32_buffer[i] >> ZERO_MIC_PCM_SHIFT;
@@ -349,6 +360,18 @@ int NoAudioCodec::Read(int16_t* dest, int samples) {
         ? static_cast<uint32_t>(std::sqrt(static_cast<double>(filtered_sum_squares) / samples))
         : 0;
 
+    // Detect stale/repeated DMA blocks and whether reads are paced like 160 samples at 16 kHz (~10 ms).
+    static uint32_t previous_block_hash = 0;
+    static bool have_previous_block = false;
+    static uint32_t identical_block_count = 0;
+    if (have_previous_block && raw_hash == previous_block_hash) {
+        ++identical_block_count;
+    } else {
+        identical_block_count = 0;
+    }
+    previous_block_hash = raw_hash;
+    have_previous_block = true;
+
     // Diagnostic only: compare candidate bit alignments without changing the PCM sent to AFE.
     static uint32_t diagnostic_read_count = 0;
     if (++diagnostic_read_count >= 100) {
@@ -388,8 +411,10 @@ int NoAudioCodec::Read(int16_t* dest, int samples) {
                  static_cast<unsigned long>(static_cast<uint32_t>(bit32_buffer[6])),
                  static_cast<unsigned long>(static_cast<uint32_t>(bit32_buffer[7])));
         ESP_LOGI(TAG,
-                 "MIC_DIAG samples=%d raw_peak=%u pcm_before_dc_peak=%u pcm_before_dc_rms=%u dc_out_peak=%u dc_out_rms=%u nonzero=%u shift=%d dc_filter=%d",
-                 samples, static_cast<unsigned>(raw_peak),
+                 "MIC_DIAG samples=%d bytes=%u read_us=%u raw_peak=%u raw_changed=%u raw_delta_peak=%u repeat_blocks=%u pcm_before_dc_peak=%u pcm_before_dc_rms=%u dc_out_peak=%u dc_out_rms=%u nonzero=%u shift=%d dc_filter=%d",
+                 samples, static_cast<unsigned>(bytes_read), static_cast<unsigned>(read_duration_us),
+                 static_cast<unsigned>(raw_peak), static_cast<unsigned>(raw_changed_samples),
+                 static_cast<unsigned>(raw_delta_peak), static_cast<unsigned>(identical_block_count),
                  static_cast<unsigned>(pcm_peak), static_cast<unsigned>(pcm_rms),
                  static_cast<unsigned>(filtered_peak), static_cast<unsigned>(filtered_rms),
                  static_cast<unsigned>(nonzero_samples), ZERO_MIC_PCM_SHIFT, ZERO_MIC_DC_FILTER);
