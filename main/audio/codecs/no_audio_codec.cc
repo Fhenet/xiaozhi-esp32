@@ -7,6 +7,13 @@
 
 #define TAG "NoAudioCodec"
 
+// INMP441 samples arrive in 32-bit I2S words. Keep the production default
+// conservative until hardware diagnostics select the correct alignment.
+#ifndef ZERO_MIC_PCM_SHIFT
+#define ZERO_MIC_PCM_SHIFT 12
+#endif
+
+
 NoAudioCodec::~NoAudioCodec() {
     if (rx_handle_ != nullptr) {
         ESP_ERROR_CHECK(i2s_channel_disable(rx_handle_));
@@ -285,8 +292,8 @@ int NoAudioCodec::Read(int16_t* dest, int samples) {
         if (raw > raw_max) raw_max = raw;
         raw_hash = (raw_hash ^ static_cast<uint32_t>(raw)) * 16777619u;
 
-        // Restore ZERO's original INMP441 PCM conversion: shift the 32-bit I2S sample right by 12.
-        const int32_t value = bit32_buffer[i] >> 12;
+        // The diagnostic firmware can sweep supported alignments without changing board wiring.
+        const int32_t value = bit32_buffer[i] >> ZERO_MIC_PCM_SHIFT;
         dest[i] = (value > INT16_MAX) ? INT16_MAX : (value < -INT16_MAX) ? -INT16_MAX : static_cast<int16_t>(value);
         const uint32_t pcm_magnitude = static_cast<uint32_t>(dest[i] < 0 ? -static_cast<int32_t>(dest[i]) : dest[i]);
         if (pcm_magnitude > pcm_peak) {
