@@ -291,11 +291,11 @@ int NoAudioCodec::Read(int16_t* dest, int samples) {
     uint64_t pcm_sum_squares = 0;
     uint64_t filtered_sum_squares = 0;
 #if ZERO_MIC_DC_FILTER
-    // First-order DC blocker: y[n] = x[n] - x[n-1] + 0.995*y[n-1].
-    // Q15 arithmetic avoids floating-point work in the audio read path.
-    static int32_t dc_x_previous = 0;
-    static int32_t dc_y_previous = 0;
-    constexpr int32_t kDcAlphaQ15 = 32604; // 0.995 * 32768
+    // DC blocker implemented as x minus a slowly tracking DC estimate.
+    // Q8 state preserves fractional precision and is seeded from the first
+    // sample to avoid a startup transient being mistaken for microphone audio.
+    static int64_t dc_estimate_q8 = 0;
+    static bool dc_estimate_initialized = false;
 #endif
     uint32_t raw_hash = 2166136261u;
     for (int i = 0; i < samples; i++) {
@@ -318,12 +318,17 @@ int NoAudioCodec::Read(int16_t* dest, int samples) {
             static_cast<int32_t>(pcm_before_dc) * static_cast<int32_t>(pcm_before_dc));
 
 #if ZERO_MIC_DC_FILTER
-        const int64_t dc_y = static_cast<int64_t>(pcm_before_dc) - dc_x_previous
-                           + ((static_cast<int64_t>(kDcAlphaQ15) * dc_y_previous) >> 15);
-        dc_x_previous = pcm_before_dc;
-        dc_y_previous = static_cast<int32_t>(
-            dc_y > INT32_MAX ? INT32_MAX : (dc_y < INT32_MIN ? INT32_MIN : dc_y));
-        const int32_t filtered = dc_y_previous;
+        const int64_t input_q8 = static_cast<int64_t>(pcm_before_dc) << 8;
+        if (!dc_estimate_initialized) {
+            dc_estimate_q8 = input_q8;
+            dc_estimate_initialized = true;
+        } else {
+            // 1/256 update per sample: high-pass corner is approximately
+            // 10 Hz at 16 kHz, while preserving speech-band variation.
+            dc_estimate_q8 += (input_q8 - dc_estimate_q8) >> 8;
+        }
+        const int32_t dc_estimate = static_cast<int32_t>(dc_estimate_q8 >> 8);
+        const int32_t filtered = static_cast<int32_t>(pcm_before_dc) - dc_estimate;
         dest[i] = static_cast<int16_t>(
             filtered > INT16_MAX ? INT16_MAX : (filtered < -INT16_MAX ? -INT16_MAX : filtered));
 #else
