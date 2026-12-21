@@ -7,12 +7,16 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <sdkconfig.h>
+#include <esp_timer.h>
 
 #if CONFIG_BOARD_TYPE_ZERO_ESP32S3
 #include "boards/zero-esp32s3/config.h"
 #endif
 
 #ifdef ZERO_MIC_LOOPBACK_TEST
+#ifndef ZERO_MIC_PCM_SHIFT
+#define ZERO_MIC_PCM_SHIFT 12
+#endif
 #include <algorithm>
 #include <vector>
 #include "audio/codecs/no_audio_codec.h"
