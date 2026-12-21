@@ -1,0 +1,61 @@
+name: ZERO INMP441 microphone loopback (diagnostic only)
+
+on:
+  push:
+    branches:
+      - zero-mic-gif-integration
+    paths:
+      - "main/main.cc"
+      - "main/CMakeLists.txt"
+      - "main/audio/codecs/no_audio_codec.cc"
+      - "main/boards/zero-esp32s3/**"
+      - ".github/workflows/zero-mic-loopback-test.yml"
+  workflow_dispatch:
+    inputs:
+      pcm_shift:
+        description: "INMP441 32-bit to PCM16 shift to test"
+        required: true
+        type: choice
+        default: "12"
+        options:
+          - "8"
+          - "12"
+          - "14"
+          - "16"
+
+permissions:
+  contents: read
+
+jobs:
+  build-zero-loopback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container:
+      image: espressif/idf:release-v6.1
+    env:
+      ZERO_MIC_LOOPBACK_TEST: "1"
+      ZERO_MIC_PCM_SHIFT: ${{ github.event.inputs.pcm_shift || '12' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Build dedicated ZERO loopback firmware
+        shell: bash
+        run: |
+          source "$IDF_PATH/export.sh"
+          python scripts/build.py zero-esp32s3 --language es-ES
+
+      - name: Verify loopback mode was selected
+        shell: bash
+        run: |
+          grep -R "ZERO_MIC_LOOPBACK_TEST" build/main/CMakeFiles 2>/dev/null || {
+            echo "Loopback compile definition not found"
+            exit 1
+          }
+
+      - name: Upload diagnostic firmware
+        uses: actions/upload-artifact@v7
+        with:
+          name: zero-mic-loopback-shift-${{ github.event.inputs.pcm_shift || '12' }}-${{ github.sha }}
+          path: build/merged-binary.bin
+          if-no-files-found: error
