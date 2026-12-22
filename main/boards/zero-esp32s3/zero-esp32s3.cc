@@ -6,6 +6,7 @@
 #include "knob.h"
 #include "led/led.h"
 #include "config.h"
+#include "zero-weather.h"
 
 #include <led_strip.h>
 #include <algorithm>
@@ -105,6 +106,7 @@ private:
     Button encoder_button_;
     Knob encoder_;
     ZeroEmotionLed status_led_;
+    ZeroWeather weather_{nullptr};
     Display* display_ = nullptr;
     esp_lcd_panel_io_handle_t panel_io_ = nullptr;
     esp_lcd_panel_handle_t panel_ = nullptr;
@@ -207,18 +209,10 @@ private:
             Application::GetInstance().ToggleChatState();
         });
 
-        // KY-040 push switch: show the synchronized local time without changing chat state.
+        // KY-040 push: first press opens weather, second refreshes, third returns home.
         encoder_button_.OnClick([this]() {
             Application::GetInstance().WakeFromIdle();
-            const std::time_t now = std::time(nullptr);
-            std::tm local_time = {};
-            char time_text[16] = {};
-            if (now > 0 && localtime_r(&now, &local_time) != nullptr) {
-                std::strftime(time_text, sizeof(time_text), "%H:%M", &local_time);
-                GetDisplay()->ShowNotification(std::string("Hora: ") + time_text, 5000);
-            } else {
-                GetDisplay()->ShowNotification("Hora no sincronizada", 3000);
-            }
+            weather_.OnButton();
         });
 
         // KY-040 rotation adjusts speaker volume only; it never changes screen expressions.
@@ -251,6 +245,7 @@ public:
         InitializeSpi();
         LogZeroHeap("after_spi");
         InitializeDisplay();
+        weather_ = ZeroWeather(display_);
         LogZeroHeap("after_display");
         InitializeButtons();
         LogZeroHeap("after_buttons");
