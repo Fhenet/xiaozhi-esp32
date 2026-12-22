@@ -8,6 +8,7 @@
 #include <cJSON.h>
 #include <atomic>
 #include <string>
+#include <cstdio>
 
 #define TAG "ZeroWeather"
 
