@@ -273,7 +273,8 @@ public:
             AUDIO_I2S_MIC_GPIO_SCK,
             AUDIO_I2S_MIC_GPIO_WS,
             AUDIO_I2S_MIC_GPIO_DIN,
-            I2S_STD_SLOT_LEFT
+            I2S_STD_SLOT_LEFT,
+            true  // Capture 16-bit PCM from a 32-bit I2S slot, like the reference project.
         );
 
         return &audio_codec;
