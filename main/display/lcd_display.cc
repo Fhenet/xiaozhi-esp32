@@ -1492,7 +1492,11 @@ void LcdDisplay::ShowWeatherScreen(const std::string& weather, int weather_code)
 
         // Weather icon is selected from the current Open-Meteo WMO condition code.
         weather_icon_ = lv_label_create(weather_screen_);
-        lv_obj_set_style_text_font(weather_icon_, &font_noto_emoji_30_4, 0);
+        // Use the board's bundled text font and basic ASCII symbols. The
+        // emoji font does not contain every weather glyph on this display.
+        lv_obj_set_style_text_font(weather_icon_,
+                                   static_cast<LvglTheme*>(current_theme_)->text_font()->font(), 0);
+        lv_obj_set_style_text_letter_space(weather_icon_, 3, 0);
         lv_obj_set_style_text_color(weather_icon_, lv_color_hex(0xF4F7FF), 0);
         lv_obj_set_style_text_align(weather_icon_, LV_TEXT_ALIGN_CENTER, 0);
 
@@ -1507,15 +1511,16 @@ void LcdDisplay::ShowWeatherScreen(const std::string& weather, int weather_code)
         lv_label_set_text(footer, "Pulsar: actualizar  /  volver");
         lv_obj_set_style_text_color(footer, lv_color_hex(0x91A4BA), 0);
     }
-    const char* icon = "\xE2\x98\x81"; // cloud fallback for unknown/error codes
-    if (weather_code == 0) icon = "\xE2\x98\x80"; // clear
-    else if (weather_code >= 1 && weather_code <= 3) icon = "\xE2\x9B\x85"; // partly cloudy
-    else if (weather_code == 45 || weather_code == 48) icon = "\xF0\x9F\x8C\xAB"; // fog
+    // Basic-font symbols remain visible even when emoji glyphs are unavailable.
+    const char* icon = "~"; // cloud / unknown
+    if (weather_code == 0) icon = "*"; // clear
+    else if (weather_code >= 1 && weather_code <= 3) icon = "*~"; // partly cloudy
+    else if (weather_code == 45 || weather_code == 48) icon = "="; // fog
     else if ((weather_code >= 51 && weather_code <= 67) ||
-             (weather_code >= 80 && weather_code <= 82)) icon = "\xF0\x9F\x8C\xA7"; // rain
-    else if (weather_code >= 71 && weather_code <= 77) icon = "\xE2\x9D\x84"; // snow
-    else if (weather_code == 85 || weather_code == 86) icon = "\xF0\x9F\x8C\xA8"; // snow showers
-    else if (weather_code >= 95 && weather_code <= 99) icon = "\xE2\x9B\x88"; // thunderstorm
+             (weather_code >= 80 && weather_code <= 82)) icon = "/"; // rain
+    else if (weather_code >= 71 && weather_code <= 77) icon = "+"; // snow
+    else if (weather_code == 85 || weather_code == 86) icon = "+~"; // snow showers
+    else if (weather_code >= 95 && weather_code <= 99) icon = "!"; // thunderstorm
     lv_label_set_text(weather_icon_, icon);
     lv_label_set_text(weather_label_, weather.c_str());
     lv_obj_move_foreground(weather_screen_);
