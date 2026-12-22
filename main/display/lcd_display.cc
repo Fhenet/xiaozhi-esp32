@@ -323,6 +323,11 @@ MipiLcdDisplay::MipiLcdDisplay(esp_lcd_panel_io_handle_t panel_io, esp_lcd_panel
 }
 
 LcdDisplay::~LcdDisplay() {
+    if (weather_screen_ != nullptr) {
+        lv_obj_del(weather_screen_);
+        weather_screen_ = nullptr;
+        weather_label_ = nullptr;
+    }
     SetPreviewImage(nullptr);
 
     // Clean up GIF controller
@@ -1456,12 +1461,12 @@ void LcdDisplay::SetTheme(Theme* theme) {
 }
 
 void LcdDisplay::ShowWeatherScreen(const std::string& weather) {
-    DisplayLockGuard lock(this);
-    if (!lock) return;
     if (!setup_ui_called_) {
         ShowNotification(weather, 12000);
         return;
     }
+    DisplayLockGuard lock(this);
+    if (!lock) return;
 
     if (weather_screen_ == nullptr) {
         lv_obj_t* screen = lv_screen_active();
