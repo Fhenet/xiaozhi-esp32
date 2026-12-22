@@ -44,7 +44,7 @@ public:
     virtual void ShowNotification(const char* notification, int duration_ms = 3000);
     virtual void ShowNotification(const std::string& notification, int duration_ms = 3000);
     // Optional full-screen information view; non-GUI displays fall back to notifications.
-    virtual void ShowWeatherScreen(const std::string& weather) { ShowNotification(weather, 12000); }
+    virtual void ShowWeatherScreen(const std::string& weather, int weather_code = -1) { (void)weather_code; ShowNotification(weather, 12000); }
     virtual void HideWeatherScreen() {}
     // Returns true when the requested emotion was accepted and set in the rendering
     // system. False means invalid input, a missing resource, an uninitialised display, or
