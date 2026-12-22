@@ -94,6 +94,7 @@ NoAudioCodecSimplex::NoAudioCodecSimplex(int input_sample_rate, int output_sampl
     duplex_ = false;
     input_sample_rate_ = input_sample_rate;
     output_sample_rate_ = output_sample_rate;
+    mic_16bit_input_ = mic_16bit_input;
 
     // Create a new channel for speaker
     i2s_chan_config_t chan_cfg = {
@@ -159,7 +160,7 @@ NoAudioCodecSimplex::NoAudioCodecSimplex(int input_sample_rate, int output_sampl
     ESP_LOGI(TAG, "Simplex channels created");
 }
 
-NoAudioCodecSimplex::NoAudioCodecSimplex(int input_sample_rate, int output_sample_rate, gpio_num_t spk_bclk, gpio_num_t spk_ws, gpio_num_t spk_dout, i2s_std_slot_mask_t spk_slot_mask, gpio_num_t mic_sck, gpio_num_t mic_ws, gpio_num_t mic_din, i2s_std_slot_mask_t mic_slot_mask){
+NoAudioCodecSimplex::NoAudioCodecSimplex(int input_sample_rate, int output_sample_rate, gpio_num_t spk_bclk, gpio_num_t spk_ws, gpio_num_t spk_dout, i2s_std_slot_mask_t spk_slot_mask, gpio_num_t mic_sck, gpio_num_t mic_ws, gpio_num_t mic_din, i2s_std_slot_mask_t mic_slot_mask, bool mic_16bit_input){
     duplex_ = false;
     input_sample_rate_ = input_sample_rate;
     output_sample_rate_ = output_sample_rate;
@@ -221,6 +222,16 @@ NoAudioCodecSimplex::NoAudioCodecSimplex(int input_sample_rate, int output_sampl
     ESP_ERROR_CHECK(i2s_new_channel(&chan_cfg, nullptr, &rx_handle_));
     std_cfg.clk_cfg.sample_rate_hz = (uint32_t)input_sample_rate_;
     std_cfg.slot_cfg.slot_mask = mic_slot_mask;
+    if (mic_16bit_input_) {
+        // Keep the INMP441's 32-bit I2S slot, but let the driver deliver the
+        // upper 16 bits directly as PCM instead of shifting 32-bit words in software.
+        std_cfg.slot_cfg.data_bit_width = I2S_DATA_BIT_WIDTH_16BIT;
+        std_cfg.slot_cfg.slot_bit_width = I2S_SLOT_BIT_WIDTH_32BIT;
+        std_cfg.slot_cfg.ws_width = I2S_DATA_BIT_WIDTH_32BIT;
+#if SOC_I2S_HW_VERSION_2
+        std_cfg.slot_cfg.left_align = true;
+#endif
+    }
     std_cfg.gpio_cfg.bclk = mic_sck;
     std_cfg.gpio_cfg.ws = mic_ws;
     std_cfg.gpio_cfg.dout = I2S_GPIO_UNUSED;
@@ -255,6 +266,43 @@ int NoAudioCodec::Write(const int16_t* data, int samples) {
 int NoAudioCodec::Read(int16_t* dest, int samples) {
     size_t bytes_read = 0;
     constexpr uint32_t kReadTimeoutMs = 200;
+
+    if (mic_16bit_input_) {
+        std::vector<int16_t> pcm_buffer(samples);
+        const esp_err_t read_err = i2s_channel_read(
+            rx_handle_, pcm_buffer.data(), samples * sizeof(int16_t), &bytes_read,
+            kReadTimeoutMs);
+        if (read_err != ESP_OK || bytes_read == 0) {
+            return 0;
+        }
+
+        samples = bytes_read / sizeof(int16_t);
+#if ZERO_MIC_DC_FILTER
+        // Preserve the existing slow DC blocker; only the I2S sample extraction changes.
+        static int64_t dc_estimate_q8 = 0;
+        static bool dc_estimate_initialized = false;
+#endif
+        for (int i = 0; i < samples; ++i) {
+            const int16_t sample = pcm_buffer[i];
+#if ZERO_MIC_DC_FILTER
+            const int64_t input_q8 = static_cast<int64_t>(sample) << 8;
+            if (!dc_estimate_initialized) {
+                dc_estimate_q8 = input_q8;
+                dc_estimate_initialized = true;
+            } else {
+                dc_estimate_q8 += (input_q8 - dc_estimate_q8) >> 8;
+            }
+            const int32_t filtered = static_cast<int32_t>(sample) -
+                                     static_cast<int32_t>(dc_estimate_q8 >> 8);
+            dest[i] = static_cast<int16_t>(
+                filtered > INT16_MAX ? INT16_MAX :
+                (filtered < -INT16_MAX ? -INT16_MAX : filtered));
+#else
+            dest[i] = sample;
+#endif
+        }
+        return samples;
+    }
 
     std::vector<int32_t> bit32_buffer(samples);
     const int64_t read_start_us = esp_timer_get_time();
