@@ -89,6 +89,7 @@ void ZeroWeather::Fetch() {
         if (client != nullptr) esp_http_client_cleanup(client);
 
         std::string message;
+        int weather_code = -1;
         if (result != ESP_OK) {
             ESP_LOGE(TAG, "Weather HTTPS request failed: %s", esp_err_to_name(result));
             if (result == ESP_ERR_HTTP_CONNECT) {
@@ -120,6 +121,7 @@ void ZeroWeather::Fetch() {
                 ReadNumber(current, "weather_code", code) &&
                 cJSON_IsArray(codes) && cJSON_IsArray(maxima) && cJSON_IsArray(minima) && cJSON_IsArray(rains);
             if (valid) {
+                weather_code = static_cast<int>(code);
                 cJSON* max0 = cJSON_GetArrayItem(maxima, 0);
                 cJSON* min0 = cJSON_GetArrayItem(minima, 0);
                 cJSON* rain0 = cJSON_GetArrayItem(rains, 0);
@@ -144,7 +146,6 @@ void ZeroWeather::Fetch() {
         }
 
         self->fetching_ = false;
-        const int weather_code = static_cast<int>(code);
         Application::GetInstance().Schedule([self, message, weather_code]() {
             if (self->state_.load() != 0) self->display_->ShowWeatherScreen(message, weather_code);
         });
