@@ -1,11 +1,11 @@
 # Rebuild from latest ZERO branch tip; includes extended multi-alignment mic diagnostics.
-name: ZERO normal firmware (mic #16 settings)
+name: ZERO recovery firmware (Jarvis wake word)
 
 on:
   workflow_dispatch:
   push:
     branches:
-      - zero-mic-gif-integration
+      - zero-features-recovery-4de3e7dc
     paths:
       - "main/audio/codecs/no_audio_codec.cc"
       - "main/boards/zero-esp32s3/**"
@@ -29,16 +29,16 @@ jobs:
         shell: bash
         run: |
           source "$IDF_PATH/export.sh"
-          python scripts/build.py zero-esp32s3 --language es-ES
+          python scripts/build.py zero-esp32s3 --language es-ES --wake-word wn9_jarvis_tts
           test -s build/merged-binary.bin
           if grep -R "ZERO_MIC_LOOPBACK_TEST" build/main/main.d 2>/dev/null; then
-            echo "Unexpected loopback build in normal firmware"
+            echo "Unexpected loopback build in ZERO recovery firmware"
             exit 1
           fi
 
       - name: Upload normal ZERO firmware
         uses: actions/upload-artifact@v7
         with:
-          name: zero-normal-mic16-${{ github.sha }}
+          name: zero-recovery-jarvis-${{ github.sha }}
           path: build/merged-binary.bin
           if-no-files-found: error
