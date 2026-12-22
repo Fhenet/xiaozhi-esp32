@@ -62,6 +62,7 @@ public:
 
 protected:
     lv_obj_t* weather_screen_ = nullptr;
+    lv_obj_t* weather_label_ = nullptr;
 };
 
 // SPI LCD display
