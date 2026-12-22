@@ -57,6 +57,11 @@ public:
 
     // Set whether to hide chat messages/subtitles
     virtual void SetHideSubtitle(bool hide) override;
+    virtual void ShowWeatherScreen(const std::string& weather) override;
+    virtual void HideWeatherScreen() override;
+
+protected:
+    lv_obj_t* weather_screen_ = nullptr;
 };
 
 // SPI LCD display
