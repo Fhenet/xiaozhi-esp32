@@ -144,8 +144,9 @@ void ZeroWeather::Fetch() {
         }
 
         self->fetching_ = false;
-        Application::GetInstance().Schedule([self, message]() {
-            if (self->state_.load() != 0) self->display_->ShowWeatherScreen(message, static_cast<int>(code));
+        const int weather_code = static_cast<int>(code);
+        Application::GetInstance().Schedule([self, message, weather_code]() {
+            if (self->state_.load() != 0) self->display_->ShowWeatherScreen(message, weather_code);
         });
         vTaskDelete(nullptr);
     }, "zero_weather", 7168, this, 4, nullptr) != pdPASS) {
