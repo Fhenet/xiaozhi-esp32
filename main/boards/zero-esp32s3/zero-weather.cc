@@ -4,6 +4,7 @@
 #include "display.h"
 
 #include <esp_http_client.h>
+#include <esp_crt_bundle.h>
 #include <esp_log.h>
 #include <cJSON.h>
 #include <atomic>
@@ -76,15 +77,34 @@ void ZeroWeather::Fetch() {
         config.url = url;
         config.event_handler = WeatherHttpEvent;
         config.user_data = &buffer;
-        config.timeout_ms = 12000;
+        config.timeout_ms = 20000;
         config.buffer_size = 2048;
+        // Use ESP-IDF's built-in CA bundle so HTTPS can validate Open-Meteo's certificate.
+        config.crt_bundle_attach = esp_crt_bundle_attach;
+
         esp_http_client_handle_t client = esp_http_client_init(&config);
         esp_err_t result = client == nullptr ? ESP_FAIL : esp_http_client_perform(client);
         int status = client == nullptr ? 0 : esp_http_client_get_status_code(client);
         if (client != nullptr) esp_http_client_cleanup(client);
 
         std::string message;
-        if (result == ESP_OK && status == 200) {
+        if (result != ESP_OK) {
+            ESP_LOGE(TAG, "Weather HTTPS request failed: %s", esp_err_to_name(result));
+            if (result == ESP_ERR_HTTP_CONNECT) {
+                message = "Sin conexion al servidor del clima";
+            } else {
+                message = "Fallo HTTPS del clima: ";
+                message += esp_err_to_name(result);
+            }
+        } else if (status != 200) {
+            ESP_LOGE(TAG, "Weather HTTP status: %d, body bytes: %u", status,
+                     static_cast<unsigned>(buffer.body.size()));
+            char error_text[80];
+            snprintf(error_text, sizeof(error_text), "Servidor del clima: HTTP %d", status);
+            message = error_text;
+        } else {
+            ESP_LOGI(TAG, "Weather response received: %u bytes",
+                     static_cast<unsigned>(buffer.body.size()));
             cJSON* root = cJSON_Parse(buffer.body.c_str());
             cJSON* current = root == nullptr ? nullptr : cJSON_GetObjectItemCaseSensitive(root, "current");
             cJSON* daily = root == nullptr ? nullptr : cJSON_GetObjectItemCaseSensitive(root, "daily");
@@ -116,8 +136,12 @@ void ZeroWeather::Fetch() {
                 }
             }
             if (root != nullptr) cJSON_Delete(root);
+            if (!valid) {
+                ESP_LOGE(TAG, "Weather JSON invalid or missing expected fields");
+                message = "Respuesta del clima invalida";
+            }
         }
-        if (message.empty()) message = "No pude obtener el clima. Reintenta en unos segundos.";
+
         self->fetching_ = false;
         Application::GetInstance().Schedule([self, message]() {
             self->display_->ShowNotification(message, 12000);
