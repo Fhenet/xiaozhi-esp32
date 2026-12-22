@@ -63,7 +63,8 @@ void ZeroWeather::OnButton() {
     }
 }
 
-// Weather results are rendered by the full-screen LVGL overlay on ZERO.\nvoid ZeroWeather::Fetch() {
+// Weather results are rendered by the full-screen LVGL overlay on ZERO.
+void ZeroWeather::Fetch() {
     if (fetching_.exchange(true)) {
         display_->ShowWeatherScreen("Consultando el clima...");
         return;
