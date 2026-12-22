@@ -59,16 +59,16 @@ void ZeroWeather::OnButton() {
         Fetch();
     } else {
         state_ = 0;
-        display_->ShowNotification("Volviendo al inicio", 1800);
+        display_->HideWeatherScreen();
     }
 }
 
 void ZeroWeather::Fetch() {
     if (fetching_.exchange(true)) {
-        display_->ShowNotification("Consultando el clima...", 1500);
+        display_->ShowWeatherScreen("Consultando el clima...");
         return;
     }
-    display_->ShowNotification("Consultando el clima de Parana...", 1500);
+    display_->ShowWeatherScreen("Consultando el clima de Parana...");
     if (xTaskCreate([](void* arg) {
         auto* self = static_cast<ZeroWeather*>(arg);
         HttpBuffer buffer;
@@ -144,7 +144,7 @@ void ZeroWeather::Fetch() {
 
         self->fetching_ = false;
         Application::GetInstance().Schedule([self, message]() {
-            self->display_->ShowNotification(message, 12000);
+            if (self->state_.load() != 0) self->display_->ShowWeatherScreen(message);
         });
         vTaskDelete(nullptr);
     }, "zero_weather", 7168, this, 4, nullptr) != pdPASS) {
