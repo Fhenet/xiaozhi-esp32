@@ -353,6 +353,25 @@ bool Assets::LvglStrategy::Apply(Assets* assets, bool refresh_display_theme) {
                     }
                     custom_emoji_collection->AddEmoji(name->valuestring,
                                                       new LvglRawImage(ptr, size));
+
+                    // The ZERO GIF files are stored with generated filenames.
+                    // Register stable Xiaozhi expression names as aliases so
+                    // SetEmotion("sleepy"/"neutral"/...) resolves the custom GIF.
+                    const char* expression_name = nullptr;
+                    if (std::strcmp(file->valuestring, "emoji_c523ba12.gif") == 0) {
+                        expression_name = "neutral";
+                    } else if (std::strcmp(file->valuestring, "emoji_baddaa87.gif") == 0) {
+                        expression_name = "sleepy";
+                    } else if (std::strcmp(file->valuestring, "emoji_673dd94b.gif") == 0) {
+                        expression_name = "loving";
+                    } else if (std::strcmp(file->valuestring, "emoji_7e071f6c.gif") == 0) {
+                        expression_name = "angry";
+                    }
+                    if (expression_name != nullptr) {
+                        custom_emoji_collection->AddEmoji(expression_name,
+                                                          new LvglRawImage(ptr, size));
+                        ESP_LOGI(TAG, "Registered ZERO expression GIF: %s", expression_name);
+                    }
                 }
             }
         }
