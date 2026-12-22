@@ -327,6 +327,7 @@ LcdDisplay::~LcdDisplay() {
         lv_obj_del(weather_screen_);
         weather_screen_ = nullptr;
         weather_label_ = nullptr;
+        weather_icon_ = nullptr;
     }
     SetPreviewImage(nullptr);
 
@@ -1460,7 +1461,7 @@ void LcdDisplay::SetTheme(Theme* theme) {
     Display::SetTheme(lvgl_theme);
 }
 
-void LcdDisplay::ShowWeatherScreen(const std::string& weather) {
+void LcdDisplay::ShowWeatherScreen(const std::string& weather, int weather_code) {
     if (!setup_ui_called_) {
         ShowNotification(weather, 12000);
         return;
