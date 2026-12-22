@@ -1455,6 +1455,70 @@ void LcdDisplay::SetTheme(Theme* theme) {
     Display::SetTheme(lvgl_theme);
 }
 
+void LcdDisplay::ShowWeatherScreen(const std::string& weather) {
+    DisplayLockGuard lock(this);
+    if (!lock) return;
+    if (!setup_ui_called_) {
+        ShowNotification(weather, 12000);
+        return;
+    }
+
+    if (weather_screen_ == nullptr) {
+        lv_obj_t* screen = lv_screen_active();
+        weather_screen_ = lv_obj_create(screen);
+        lv_obj_set_size(weather_screen_, LV_HOR_RES, LV_VER_RES);
+        lv_obj_center(weather_screen_);
+        lv_obj_set_style_radius(weather_screen_, 0, 0);
+        lv_obj_set_style_border_width(weather_screen_, 0, 0);
+        lv_obj_set_style_pad_all(weather_screen_, 12, 0);
+        lv_obj_set_style_bg_color(weather_screen_, lv_color_hex(0x101B2B), 0);
+        lv_obj_set_style_bg_opa(weather_screen_, LV_OPA_COVER, 0);
+        lv_obj_set_style_text_color(weather_screen_, lv_color_hex(0xF4F7FF), 0);
+        lv_obj_set_flex_flow(weather_screen_, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_flex_align(weather_screen_, LV_FLEX_ALIGN_SPACE_BETWEEN,
+                              LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_scrollbar_mode(weather_screen_, LV_SCROLLBAR_MODE_OFF);
+
+        lv_obj_t* heading = lv_label_create(weather_screen_);
+        lv_label_set_text(heading, "CLIMA  /  PARANA");
+        lv_obj_set_style_text_color(heading, lv_color_hex(0x9FC5E8), 0);
+        lv_obj_set_style_text_letter_space(heading, 2, 0);
+
+        // A compact sun illustration drawn natively by LVGL (no bitmap or extra asset).
+        lv_obj_t* sun = lv_obj_create(weather_screen_);
+        lv_obj_set_size(sun, 58, 58);
+        lv_obj_set_style_radius(sun, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_border_width(sun, 0, 0);
+        lv_obj_set_style_bg_color(sun, lv_color_hex(0xFFC857), 0);
+        lv_obj_set_style_shadow_color(sun, lv_color_hex(0xFFC857), 0);
+        lv_obj_set_style_shadow_width(sun, 18, 0);
+        lv_obj_set_style_shadow_opa(sun, LV_OPA_40, 0);
+
+        weather_label_ = lv_label_create(weather_screen_);
+        lv_obj_set_width(weather_label_, LV_HOR_RES - 30);
+        lv_label_set_long_mode(weather_label_, LV_LABEL_LONG_WRAP);
+        lv_obj_set_style_text_align(weather_label_, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_set_style_text_line_space(weather_label_, 6, 0);
+        lv_obj_set_style_text_font(weather_label_, static_cast<LvglTheme*>(current_theme_)->text_font()->font(), 0);
+
+        lv_obj_t* footer = lv_label_create(weather_screen_);
+        lv_label_set_text(footer, "Pulsar: actualizar  /  volver");
+        lv_obj_set_style_text_color(footer, lv_color_hex(0x91A4BA), 0);
+    }
+    lv_label_set_text(weather_label_, weather.c_str());
+    lv_obj_move_foreground(weather_screen_);
+}
+
+void LcdDisplay::HideWeatherScreen() {
+    DisplayLockGuard lock(this);
+    if (!lock) return;
+    if (weather_screen_ != nullptr) {
+        lv_obj_del(weather_screen_);
+        weather_screen_ = nullptr;
+        weather_label_ = nullptr;
+    }
+}
+
 void LcdDisplay::SetHideSubtitle(bool hide) {
     DisplayLockGuard lock(this);
     if (!lock) return;
