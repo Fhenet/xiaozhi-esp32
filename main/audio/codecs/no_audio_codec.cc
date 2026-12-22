@@ -94,7 +94,6 @@ NoAudioCodecSimplex::NoAudioCodecSimplex(int input_sample_rate, int output_sampl
     duplex_ = false;
     input_sample_rate_ = input_sample_rate;
     output_sample_rate_ = output_sample_rate;
-    mic_16bit_input_ = mic_16bit_input;
 
     // Create a new channel for speaker
     i2s_chan_config_t chan_cfg = {
@@ -164,6 +163,7 @@ NoAudioCodecSimplex::NoAudioCodecSimplex(int input_sample_rate, int output_sampl
     duplex_ = false;
     input_sample_rate_ = input_sample_rate;
     output_sample_rate_ = output_sample_rate;
+    mic_16bit_input_ = mic_16bit_input;
 
     // Create a new channel for speaker
     i2s_chan_config_t chan_cfg = {
