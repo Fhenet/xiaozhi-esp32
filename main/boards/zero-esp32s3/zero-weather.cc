@@ -127,7 +127,7 @@ void ZeroWeather::Fetch() {
                 valid = cJSON_IsNumber(max0) && cJSON_IsNumber(min0) && cJSON_IsNumber(rain0) && cJSON_IsNumber(code0);
                 if (valid) {
                     max_temp = max0->valuedouble; min_temp = min0->valuedouble;
-                    rain = rain0->valuedouble; code = code0->valuedouble;
+                    rain = rain0->valuedouble;
                     char text[220];
                     snprintf(text, sizeof(text),
                         "Parana: %.1f C (%s)\nSensacion: %.1f C | Humedad: %.0f%%\nHoy: %.1f/%.1f C | Lluvia: %.0f%%",
@@ -145,7 +145,7 @@ void ZeroWeather::Fetch() {
 
         self->fetching_ = false;
         Application::GetInstance().Schedule([self, message]() {
-            if (self->state_.load() != 0) self->display_->ShowWeatherScreen(message);
+            if (self->state_.load() != 0) self->display_->ShowWeatherScreen(message, static_cast<int>(code));
         });
         vTaskDelete(nullptr);
     }, "zero_weather", 7168, this, 4, nullptr) != pdPASS) {
