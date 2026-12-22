@@ -13,6 +13,7 @@
 #include <cstring>
 #include <string>
 #include <ctime>
+#include <memory>
 
 #include <esp_log.h>
 #include <esp_heap_caps.h>
@@ -106,7 +107,7 @@ private:
     Button encoder_button_;
     Knob encoder_;
     ZeroEmotionLed status_led_;
-    ZeroWeather weather_{nullptr};
+    std::unique_ptr<ZeroWeather> weather_;
     Display* display_ = nullptr;
     esp_lcd_panel_io_handle_t panel_io_ = nullptr;
     esp_lcd_panel_handle_t panel_ = nullptr;
@@ -212,7 +213,7 @@ private:
         // KY-040 push: first press opens weather, second refreshes, third returns home.
         encoder_button_.OnClick([this]() {
             Application::GetInstance().WakeFromIdle();
-            weather_.OnButton();
+            if (weather_) weather_->OnButton();
         });
 
         // KY-040 rotation adjusts speaker volume only; it never changes screen expressions.
@@ -245,7 +246,7 @@ public:
         InitializeSpi();
         LogZeroHeap("after_spi");
         InitializeDisplay();
-        weather_ = ZeroWeather(display_);
+        weather_ = std::make_unique<ZeroWeather>(display_);
         LogZeroHeap("after_display");
         InitializeButtons();
         LogZeroHeap("after_buttons");
