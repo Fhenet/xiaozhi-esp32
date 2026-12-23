@@ -13,9 +13,9 @@
 #ifdef AUDIO_I2S_METHOD_SIMPLEX
 
 // Proposed I2S wiring for the INMP441 microphone.
-#define AUDIO_I2S_MIC_GPIO_WS GPIO_NUM_40
-#define AUDIO_I2S_MIC_GPIO_SCK GPIO_NUM_42
-#define AUDIO_I2S_MIC_GPIO_DIN GPIO_NUM_41
+#define AUDIO_I2S_MIC_GPIO_WS GPIO_NUM_15
+#define AUDIO_I2S_MIC_GPIO_SCK GPIO_NUM_16
+#define AUDIO_I2S_MIC_GPIO_DIN GPIO_NUM_17
 
 // Proposed I2S wiring for the MAX98357A-compatible amplifier.
 // Confirm the exact amplifier module and wiring before powering the board.
