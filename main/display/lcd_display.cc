@@ -552,9 +552,9 @@ void LcdDisplay::SetupUI() {
     lv_obj_center(low_battery_label_);
     lv_obj_add_flag(low_battery_popup_, LV_OBJ_FLAG_HIDDEN);
 
+    // ZERO expression image must occupy the geometric screen center.
     emoji_image_ = lv_img_create(screen);
-    lv_obj_align(emoji_image_, LV_ALIGN_TOP_MID, 0,
-                 text_font->line_height + lvgl_theme->spacing(8));
+    lv_obj_align(emoji_image_, LV_ALIGN_CENTER, 0, 0);
     lv_obj_add_flag(emoji_image_, LV_OBJ_FLAG_HIDDEN);
 
     // Display AI logo while booting
@@ -945,10 +945,13 @@ void LcdDisplay::SetupUI() {
 
     /* Bottom layer: emoji_box_ - centered display */
     emoji_box_ = lv_obj_create(screen);
-    lv_obj_set_size(emoji_box_, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    // Full-screen transparent stage: center the complete animation viewport,
+    // not a content-sized wrapper whose dimensions can vary with GIF frames.
+    lv_obj_set_size(emoji_box_, LV_HOR_RES, LV_VER_RES);
     lv_obj_set_style_bg_opa(emoji_box_, LV_OPA_TRANSP, 0);
     lv_obj_set_style_pad_all(emoji_box_, 0, 0);
     lv_obj_set_style_border_width(emoji_box_, 0, 0);
+    lv_obj_clear_flag(emoji_box_, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_align(emoji_box_, LV_ALIGN_CENTER, 0, 0);
 
     emoji_label_ = lv_label_create(emoji_box_);
@@ -957,7 +960,8 @@ void LcdDisplay::SetupUI() {
     lv_label_set_text(emoji_label_, MATERIAL_SYMBOLS_ROBOT_2);
 
     emoji_image_ = lv_img_create(emoji_box_);
-    lv_obj_center(emoji_image_);
+    lv_obj_set_size(emoji_image_, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_align(emoji_image_, LV_ALIGN_CENTER, 0, 0);
     lv_obj_add_flag(emoji_image_, LV_OBJ_FLAG_HIDDEN);
 
     /* Middle layer: preview_image_ - centered display */
