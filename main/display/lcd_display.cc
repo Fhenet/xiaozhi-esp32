@@ -1226,35 +1226,32 @@ bool LcdDisplay::SetEmotion(const char* emotion) {
         return false;
     }
 
+    // ZERO must never fall back to Xiaozhi's built-in Noto/Material faces.
+    // Route server emotion names to the four custom ZERO GIFs, and use ZERO's
+    // neutral GIF for every emotion that has no dedicated custom animation.
+    const char* zero_emotion = emotion;
+    if (strcmp(emotion, "normal") == 0 || strcmp(emotion, "calm") == 0) {
+        zero_emotion = "neutral";
+    } else if (strcmp(emotion, "happy") == 0 || strcmp(emotion, "love") == 0 ||
+               strcmp(emotion, "affection") == 0) {
+        zero_emotion = "loving";
+    } else if (strcmp(emotion, "anger") == 0 || strcmp(emotion, "rage") == 0) {
+        zero_emotion = "angry";
+    } else if (strcmp(emotion, "sleep") == 0 || strcmp(emotion, "tired") == 0) {
+        zero_emotion = "sleepy";
+    }
+
     auto emoji_collection = static_cast<LvglTheme*>(current_theme_)->emoji_collection();
-    auto image = emoji_collection != nullptr ? emoji_collection->GetEmojiImage(emotion) : nullptr;
+    auto image = emoji_collection != nullptr ? emoji_collection->GetEmojiImage(zero_emotion) : nullptr;
+    if (image == nullptr && emoji_collection != nullptr && strcmp(zero_emotion, "neutral") != 0) {
+        ESP_LOGW(TAG, "ZERO has no custom GIF for emotion '%s'; using neutral", emotion);
+        image = emoji_collection->GetEmojiImage("neutral");
+        zero_emotion = "neutral";
+    }
     if (image == nullptr) {
-        auto lvgl_theme = static_cast<LvglTheme*>(current_theme_);
-        const char* utf8 = noto_emoji_get_utf8(emotion);
-        const lv_font_t* emotion_font = lvgl_theme->emoji_font()->font();
-        if (utf8 == nullptr) {
-            utf8 = material_symbols_get_utf8(emotion);
-            emotion_font = lvgl_theme->large_icon_font()->font();
-        }
-        if (utf8 == nullptr || emoji_label_ == nullptr) {
-            // No image and no glyph for this name: nothing was shown for the request.
-            return false;
-        }
-        DisplayLockGuard lock(this);
-        if (!lock) return false;
-        if (gif_controller_) {
-            gif_controller_->Stop();
-            // Detach LVGL from the GIF-owned descriptor/canvas before freeing it.
-            lv_image_set_src(emoji_image_, nullptr);
-            gif_controller_.reset();
-        }
-        lv_obj_set_style_text_font(emoji_label_, emotion_font, 0);
-        lv_label_set_text(emoji_label_, utf8);
-        emotion_uses_image_ = false;
-        ShowEmotion();
-        // The glyph is this emotion's own, from noto_emoji or material_symbols, not a
-        // stand-in - so the request was honoured.
-        return true;
+        ESP_LOGE(TAG, "No custom ZERO GIF available for emotion '%s' (including neutral fallback)",
+                 emotion);
+        return false;
     }
 
     DisplayLockGuard lock(this);
