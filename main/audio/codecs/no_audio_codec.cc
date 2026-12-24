@@ -1,4 +1,4 @@
-// ZERO normal firmware rebuild marker: retain mic #16 alignment and DC filter settings.
+// ZERO mic test: PCM shift 16, DC filter disabled.
 #include "no_audio_codec.h"
 
 #include <esp_log.h>
@@ -12,12 +12,12 @@
 // ZERO INMP441: preserve the upper 24-bit microphone payload in the 32-bit I2S slot.
 // The previous shift=11 attenuated the already small decoded samples by another 8x.
 #ifndef ZERO_MIC_PCM_SHIFT
-#define ZERO_MIC_PCM_SHIFT 8
+#define ZERO_MIC_PCM_SHIFT 16
 #endif
 
 // Keep the tested DC blocker enabled in the normal ZERO firmware as well.
 #ifndef ZERO_MIC_DC_FILTER
-#define ZERO_MIC_DC_FILTER 1
+#define ZERO_MIC_DC_FILTER 0
 #endif
 
 
