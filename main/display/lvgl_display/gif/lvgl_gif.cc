@@ -1,6 +1,7 @@
 #include "lvgl_gif.h"
 #include <esp_log.h>
 #include <cstring>
+#include <algorithm>
 
 #define TAG "LvglGif"
 
@@ -62,7 +63,7 @@ void LvglGif::Start() {
         timer_ = lv_timer_create([](lv_timer_t* timer) {
             LvglGif* gif_obj = static_cast<LvglGif*>(lv_timer_get_user_data(timer));
             gif_obj->NextFrame();
-        }, 10, this);
+        }, 5, this);
     }
 
     if (timer_) {
@@ -187,8 +188,11 @@ void LvglGif::NextFrame() {
     }
 
     // Check if enough time has passed for the next frame
+    // Respect each GIF frame's own delay, while polling at 5 ms so short
+    // frame intervals are not quantized to the former 10 ms scheduler tick.
+    const uint32_t frame_delay_ms = std::max<uint32_t>(gif_->gce.delay * 10, 10);
     uint32_t elapsed = lv_tick_elaps(last_call_);
-    if (elapsed < gif_->gce.delay * 10) {
+    if (elapsed < frame_delay_ms) {
         return;
     }
 
