@@ -10,6 +10,7 @@ on:
       - "main/audio/codecs/no_audio_codec.cc"
       - "main/boards/zero-esp32s3/**"
       - "main/display/lcd_display.cc"
+      - "main/display/lvgl_display/gif/lvgl_gif.cc"
       - "main/assets.cc"
       - "main/main.cc"
       - ".github/workflows/zero-normal-firmware.yml"
