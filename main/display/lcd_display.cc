@@ -1249,9 +1249,32 @@ bool LcdDisplay::SetEmotion(const char* emotion) {
         zero_emotion = "neutral";
     }
     if (image == nullptr) {
-        ESP_LOGE(TAG, "No custom ZERO GIF available for emotion '%s' (including neutral fallback)",
-                 emotion);
-        return false;
+        // Preserve Xiaozhi's original emotion rendering whenever ZERO has no
+        // matching custom GIF. This keeps the built-in Noto/Material faces as fallback.
+        auto lvgl_theme = static_cast<LvglTheme*>(current_theme_);
+        const char* utf8 = noto_emoji_get_utf8(emotion);
+        const lv_font_t* emotion_font = lvgl_theme->emoji_font()->font();
+        if (utf8 == nullptr) {
+            utf8 = material_symbols_get_utf8(emotion);
+            emotion_font = lvgl_theme->large_icon_font()->font();
+        }
+        if (utf8 == nullptr || emoji_label_ == nullptr) {
+            ESP_LOGW(TAG, "No ZERO GIF or built-in glyph for emotion '%s'", emotion);
+            return false;
+        }
+
+        DisplayLockGuard lock(this);
+        if (!lock) return false;
+        if (gif_controller_) {
+            gif_controller_->Stop();
+            lv_image_set_src(emoji_image_, nullptr);
+            gif_controller_.reset();
+        }
+        lv_obj_set_style_text_font(emoji_label_, emotion_font, 0);
+        lv_label_set_text(emoji_label_, utf8);
+        emotion_uses_image_ = false;
+        ShowEmotion();
+        return true;
     }
 
     DisplayLockGuard lock(this);
