@@ -1226,27 +1226,32 @@ bool LcdDisplay::SetEmotion(const char* emotion) {
         return false;
     }
 
-    // ZERO must never fall back to Xiaozhi's built-in Noto/Material faces.
-    // Route server emotion names to the four custom ZERO GIFs, and use ZERO's
-    // neutral GIF for every emotion that has no dedicated custom animation.
-    const char* zero_emotion = emotion;
-    if (strcmp(emotion, "normal") == 0 || strcmp(emotion, "calm") == 0) {
-        zero_emotion = "neutral";
-    } else if (strcmp(emotion, "happy") == 0 || strcmp(emotion, "love") == 0 ||
-               strcmp(emotion, "affection") == 0) {
-        zero_emotion = "loving";
-    } else if (strcmp(emotion, "anger") == 0 || strcmp(emotion, "rage") == 0) {
-        zero_emotion = "angry";
-    } else if (strcmp(emotion, "sleep") == 0 || strcmp(emotion, "tired") == 0) {
-        zero_emotion = "sleepy";
-    }
-
+    // ZERO uses the custom expressions configured in Xiaozhi. Resolve the
+    // exact server emotion first so names such as sad, happy, shocked and
+    // embarrassed select their own GIF instead of being collapsed to neutral.
     auto emoji_collection = static_cast<LvglTheme*>(current_theme_)->emoji_collection();
-    auto image = emoji_collection != nullptr ? emoji_collection->GetEmojiImage(zero_emotion) : nullptr;
-    if (image == nullptr && emoji_collection != nullptr && strcmp(zero_emotion, "neutral") != 0) {
+    auto image = emoji_collection != nullptr ? emoji_collection->GetEmojiImage(emotion) : nullptr;
+
+    // Compatibility aliases are only fallbacks: never override an exact custom
+    // expression supplied by the user's emoji_collection/index.json.
+    if (image == nullptr && emoji_collection != nullptr) {
+        const char* alias = nullptr;
+        if (strcmp(emotion, "normal") == 0 || strcmp(emotion, "calm") == 0) {
+            alias = "neutral";
+        } else if (strcmp(emotion, "love") == 0 || strcmp(emotion, "affection") == 0) {
+            alias = "loving";
+        } else if (strcmp(emotion, "anger") == 0 || strcmp(emotion, "rage") == 0) {
+            alias = "angry";
+        } else if (strcmp(emotion, "sleep") == 0 || strcmp(emotion, "tired") == 0) {
+            alias = "sleepy";
+        }
+        if (alias != nullptr) {
+            image = emoji_collection->GetEmojiImage(alias);
+        }
+    }
+    if (image == nullptr && emoji_collection != nullptr && strcmp(emotion, "neutral") != 0) {
         ESP_LOGW(TAG, "ZERO has no custom GIF for emotion '%s'; using neutral", emotion);
         image = emoji_collection->GetEmojiImage("neutral");
-        zero_emotion = "neutral";
     }
     if (image == nullptr) {
         ESP_LOGE(TAG, "No custom ZERO GIF available for emotion '%s' (including neutral fallback)",
