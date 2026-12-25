@@ -1,0 +1,14 @@
+services:
+  zero-memory:
+    build: .
+    container_name: zero-memory
+    restart: unless-stopped
+    environment:
+      ZERO_MEMORY_TOKEN: ${ZERO_MEMORY_TOKEN:?Set a long random ZERO_MEMORY_TOKEN in .env}
+      ZERO_MEMORY_DB: /data/zero-memory.sqlite3
+    volumes:
+      - zero_memory_data:/data
+    ports:
+      - "127.0.0.1:8765:8000"
+volumes:
+  zero_memory_data:
