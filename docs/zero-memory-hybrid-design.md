@@ -4,13 +4,13 @@
 
 Se creó un prototipo de servicio privado en `memory-service/`: API FastAPI, base SQLite persistente, autenticación por token, creación/actualización idempotente por UUID, listado, búsqueda literal y borrado. Incluye Docker Compose para ejecutarlo en una PC.
 
-**Todavía no está conectado a Xiaozhi ni al ESP32. No flashear esta rama esperando que la memoria ya funcione en ZERO.**
+**El servicio REST todavía no está conectado al backend conversacional ni al ESP32. Las herramientas MCP del firmware sí están agregadas y la compilación de la rama pasó en GitHub Actions (run 51848244286), pero aún no se validó el funcionamiento físico ni la integración contextual completa. No flashear esta rama esperando que la memoria híbrida ya funcione en ZERO.**
 
 ## Implementación parcial en firmware (rama de desarrollo)
 
 Se agregaron herramientas MCP locales para ZERO: `self.memory.save`, `self.memory.list`, `self.memory.search` y `self.memory.delete`. Guardan registros pequeños en NVS y sobreviven reinicios. El almacenamiento está acotado deliberadamente a los seis recuerdos más recientes, con hasta 360 caracteres por recuerdo, para evitar consumir la flash con historiales extensos. La herramienta de borrado opera por slot; antes de borrar hay que listar y confirmar el registro.
 
-Estas herramientas se ejecutan cuando el backend de Xiaozhi está conectado y puede invocarlas. No habilitan conversación por voz sin Internet ni proporcionan por sí solas sincronización con la PC. Todavía no se validó la compilación de esta integración en ESP-IDF.
+Estas herramientas se ejecutan cuando el backend de Xiaozhi está conectado y puede invocarlas. No habilitan conversación por voz sin Internet ni proporcionan por sí solas sincronización con la PC. La compilación de esta integración en ESP-IDF pasó en GitHub Actions (run 51848244286). Esto valida compilación, no el funcionamiento en hardware ni que el LLM del backend invoque las herramientas.
 
 ## Arquitectura
 
@@ -43,7 +43,7 @@ Estas herramientas se ejecutan cuando el backend de Xiaozhi está conectado y pu
 
 ## Siguiente plan
 
-1. Identificar el backend/gateway exacto de Xiaozhi que usa el dispositivo y su punto de extensión.
+1. Confirmar si el usuario seguirá con el servicio público xiaozhi.me o podrá usar el backend autoalojado. En el backend autoalojable oficial se verificaron herramientas MCP del dispositivo, MCP endpoints externos y proveedores de memoria.
 2. Añadir pruebas automatizadas y endurecer el servicio.
 3. Implementar el cliente de sincronización y cola persistente en el componente correcto.
 4. Integrar recuperación contextual en el backend.
