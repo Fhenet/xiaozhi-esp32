@@ -9,13 +9,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import UUID, uuid4
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server import MCPServer
 
 DB_PATH = Path(os.environ.get("ZERO_MEMORY_DB", str(Path.home() / ".zero" / "memory.sqlite3")))
 MAX_CONTENT = 4000
 VALID_CATEGORIES = {"profile", "episodic", "project"}
 
-mcp = FastMCP("ZERO Private Memory")
+mcp = MCPServer("ZERO Private Memory")
 
 
 def connect():
