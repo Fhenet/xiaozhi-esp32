@@ -1,10 +1,11 @@
 # Rebuild from latest ZERO branch tip; includes extended multi-alignment mic diagnostics.
-name: ZERO recovery firmware (Jarvis wake word)
+name: ZERO validation firmware (Jarvis wake word)
 
 on:
   workflow_dispatch:
   push:
     branches:
+      - zero-assets-nine-emotions-volume100
       - zero-features-recovery-4de3e7dc
     paths:
       - "main/audio/codecs/no_audio_codec.cc"
@@ -12,6 +13,9 @@ on:
       - "main/display/lcd_display.cc"
       - "main/assets.cc"
       - "main/main.cc"
+      - "main/CMakeLists.txt"
+      - "scripts/build_default_assets.py"
+      - "scripts/build.py"
       - ".github/workflows/zero-normal-firmware.yml"
 
 permissions:
