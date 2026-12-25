@@ -44,20 +44,20 @@ def test_stdio_protocol_matches_xiaozhi_backend_client(tmp_path):
                         "memory_id": memory_id,
                     },
                 )
-                assert not saved.isError
+                assert not saved.is_error
 
                 searched = await session.call_tool(
                     "memory_search",
                     arguments={"query": "stdio integration"},
                 )
-                assert not searched.isError
+                assert not searched.is_error
                 assert memory_id in str(searched)
 
                 deleted = await session.call_tool(
                     "memory_delete",
                     arguments={"memory_id": memory_id},
                 )
-                assert not deleted.isError
+                assert not deleted.is_error
                 assert memory_id in str(deleted)
 
     asyncio.run(exercise())
