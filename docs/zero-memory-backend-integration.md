@@ -23,7 +23,7 @@ Se inspeccionó el repositorio público `xinnan-tech/xiaozhi-esp32-server`:
 
 ### Puente MCP local
 
-`memory-service/mcp_server.py` implementa un servidor MCP FastMCP que usa SQLite y transporte stdio:
+`memory-service/mcp_server.py` implementa un servidor MCP basado en `MCPServer` del SDK 2.3.0, que usa SQLite y transporte stdio:
 - `memory_save`: guarda o actualiza recuerdos con UUID.
 - `memory_search`: búsqueda local por palabras clave.
 - `memory_list`: lista recuerdos.
@@ -57,16 +57,21 @@ El SDK MCP se fija en `memory-service/requirements-dev.txt` a `mcp==2.3.0`, la m
 
 ## Pruebas
 
-Se añadieron pruebas unitarias para el flujo SQLite del servidor MCP y se amplió el workflow `ZERO memory service tests` para ejecutar pruebas REST y MCP. El resultado de CI de estos cambios debe comprobarse antes de considerar el puente validado.
+Se añadieron pruebas unitarias para el flujo SQLite del servidor MCP y se amplió el workflow `ZERO memory service tests` para ejecutar pruebas REST y MCP. Los tests unitarios y el protocolo stdio están aprobados en GitHub Actions (Run #9, commit `1380b573792b91f9ae4997cff7af8501848f17ab`). El test inicia el proceso como hijo, realiza handshake, descubre las cuatro herramientas y prueba guardar/buscar/borrar.
 
 ## Lo que todavía no está terminado
 
-- No se ha validado el arranque del servidor MCP desde una instalación real de Xiaozhi en Windows.
+- No se ha validado el arranque del servidor MCP desde una instalación real de Xiaozhi en Windows. El protocolo stdio está probado con el SDK, no con una instalación local completa.
 - No se ha probado que el LLM llame a las herramientas con consistencia ni que recupere recuerdos antes de responder.
-- No existe extracción automática fiable de hechos duraderos ni política de privacidad integrada en el prompt del agente.
+- No existe extracción automática fiable de hechos duraderos ni política de privacidad integrada en el prompt del agente. La nueva guía `docs/zero-memory-xiaozhi-setup.md` documenta cómo configurarlo y una política inicial para el system prompt.
 - La búsqueda es keyword-based; no hay embeddings ni búsqueda semántica.
 - No existe cola offline, sincronización autenticada ESP32↔PC, resolución de conflictos ni pruebas de reconexión.
 - Cambiar ZERO del servicio público al backend autoalojado exige configurar el servidor de dispositivo y tener una ruta de red hacia la PC. No se ha cambiado ese endpoint.
 - El usuario debe instalar y configurar el backend Xiaozhi autoalojado en su PC; esta rama no lo instala automáticamente.
 
 No flashear como memoria híbrida terminada hasta superar pruebas de CI, integración real del backend, compilación final y pruebas controladas de hardware.
+
+
+## Memoria nativa de Xiaozhi
+
+El backend oficial también ofrece `mem_local_short`, que resume el diálogo al cerrar la conexión y guarda localmente en `data/.memory.yaml` cuando no se usa configuración remota. `nomem` desactiva esa memoria integrada. Para evitar dos almacenes paralelos durante la primera prueba, la guía recomienda `nomem` y usar SQLite MCP como memoria duradera. Si se conserva `mem_local_short`, hay que aceptar que crea un resumen separado.
