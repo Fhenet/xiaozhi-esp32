@@ -31,5 +31,5 @@ jobs:
           cache-dependency-path: memory-service/requirements-dev.txt
       - name: Install dependencies
         run: python -m pip install -r requirements-dev.txt
-      - name: Run API tests
+      - name: Run API and MCP memory tests
         run: python -m pytest -q
