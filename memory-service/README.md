@@ -1,51 +1,61 @@
-# ZERO Private Memory Service (prototype)
+# ZERO Private Memory (prototype)
 
-This is a private, self-hostable memory store for ZERO. It is a **standalone API prototype**, not yet connected to the Xiaozhi conversation backend or ESP32 firmware.
+This branch contains two pieces:
 
-## Run on a Windows PC
+- `app.py`: standalone REST API prototype for future device synchronization.
+- `mcp_server.py`: local stdio MCP server that the self-hosted Xiaozhi backend can launch as a child process. This is the first direct bridge from Xiaozhi's LLM tool-calling system to the private SQLite memory database.
 
-1. Install Docker Desktop.
-2. Copy `.env.example` to `.env`.
-3. Generate a long random token (at least 32 characters) and put it in `.env`. Keep it private; never commit `.env`.
-4. From this directory run:
+The MCP bridge is local-process only: it does not open a TCP port and does not require a bearer token because Xiaozhi starts it directly on the same PC. Protect the Windows user account and the database file. Do not run the script from an untrusted account or expose it through a network wrapper.
 
-   ```powershell
-   docker compose up -d --build
+## Connect the MCP server to self-hosted Xiaozhi on Windows
+
+1. Clone/download this ZERO repository branch to a stable local folder on the PC.
+2. Use the same Python environment as the Xiaozhi server, where its pinned `mcp==2.3.0` dependency is installed.
+3. Find the absolute paths to that environment's `python.exe` and this branch's `memory-service\mcp_server.py`.
+4. In the Xiaozhi server's `data` directory, create or merge the file `.mcp_server_settings.json`. Do not replace other MCP server entries. Add this entry under `mcpServers`:
+
+   ```json
+   {
+     "ZERO-private-memory": {
+       "command": "C:\\path\\to\\xiaozhi\\venv\\Scripts\\python.exe",
+       "args": [
+         "C:\\path\\to\\xiaozhi-esp32\\memory-service\\mcp_server.py"
+       ],
+       "env": {
+         "ZERO_MEMORY_DB": "C:\\Users\\YOUR_USER\\.zero\\memory.sqlite3"
+       }
+     }
+   }
    ```
 
-5. Check `http://127.0.0.1:8765/health`.
+5. Start/restart the Xiaozhi backend and inspect its log for the MCP server connection and tools `memory_save`, `memory_search`, `memory_list`, and `memory_delete`.
+6. Test with non-sensitive sample data first. Ask the assistant to save a harmless project fact, then search/list it, restart Xiaozhi, and verify it remains.
 
-The port is bound to loopback only. This intentionally prevents other devices on the LAN from reaching it until network access and TLS/VPN are configured deliberately. Do not expose this service directly to the public Internet.
+The paths above are examples and must be replaced with the actual paths on the PC. The JSON file is stored in Xiaozhi's `data` directory, not in the repository root. The backend reads this file at startup.
 
-## API
+## Memory tool behavior
 
-All `/v1` endpoints require `Authorization: Bearer <ZERO_MEMORY_TOKEN>`.
+- `memory_save`: create/update by UUID; categories are `profile`, `episodic`, and `project`.
+- `memory_search`: basic SQLite keyword search (not semantic embeddings).
+- `memory_list`: list memories, optionally by category.
+- `memory_delete`: delete by exact UUID. The assistant must identify and confirm the target before deletion.
 
-- `POST /v1/memories`: create/update a memory. Repeating the same UUID updates the same record, making retries idempotent.
-- `GET /v1/memories?limit=50&category=project`: list memories.
-- `GET /v1/memories/search?q=ZERO&limit=10`: basic keyword search.
-- `DELETE /v1/memories/{uuid}`: delete a memory.
-- `GET /health`: health check only; no memory content.
+The server stores only explicit tool inputs. It does not record audio or automatically save full transcripts. Automatic extraction of durable facts still needs a carefully tested Xiaozhi prompt/policy; merely exposing tools does not guarantee the model will call them consistently.
 
-Example:
+## REST API prototype
 
-```powershell
-$token = "your-secret-token"
-$headers = @{ Authorization = "Bearer $token" }
-Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8765/v1/memories -Headers $headers -ContentType "application/json" -Body (@{
-  id = "7b6d3c65-1c3f-4d7c-8df3-7c98b39b9f32"
-  category = "project"
-  content = "ZERO stable firmware is the nine-emotion build."
-  tags = @("ZERO", "firmware")
-} | ConvertTo-Json)
-```
+The existing Docker Compose REST API remains available for later device synchronization:
 
-## Security and current limitations
+- Copy `.env.example` to `.env`, generate a random token of at least 32 characters, then run `docker compose up -d --build`.
+- Health: `http://127.0.0.1:8765/health`.
+- Authenticated endpoints: `POST /v1/memories`, `GET /v1/memories`, `GET /v1/memories/search`, and `DELETE /v1/memories/{uuid}`.
+- It binds to loopback only. Do not expose plaintext HTTP to the LAN or public Internet.
 
-- The token must be a high-entropy secret. The service refuses authenticated API calls if it is missing or shorter than 32 characters.
-- The compose port binds to localhost. For remote ZERO access, use a private VPN or a TLS reverse proxy with firewall restrictions; do not simply change the bind address and expose plaintext HTTP.
-- SQLite persists in a Docker volume. Back up that volume before upgrades or migrations.
-- This prototype uses keyword search, not embeddings or semantic search.
-- It does not ingest audio, transcribe conversations, decide automatically what is worth remembering, or connect to Xiaozhi yet.
-- The ESP32 offline queue and authenticated synchronization client are not implemented here. The Xiaozhi backend/gateway integration point must be identified and implemented separately before ZERO can use this service automatically.
-- Add user/device authorization, rate limiting, encrypted backups, retention policy, and operational monitoring before treating this as production-ready.
+## Current limitations / safety
+
+- This is an integration prototype, not production-ready memory.
+- Search is keyword-based; semantic retrieval/embeddings are not implemented.
+- The LLM's automatic memory extraction policy and retrieval prompt are not yet integrated or validated.
+- The ESP32 offline queue, authenticated sync protocol, and PC-offline conflict handling are not implemented.
+- Switching ZERO from the public Xiaozhi service to a self-hosted backend requires a separate, reversible device-server configuration change. This branch does not silently change the stable firmware endpoint.
+- Before production: add device-level authorization for sync, retention controls, encrypted backups, migration/restore tests, audit logging, and stronger operational monitoring.
