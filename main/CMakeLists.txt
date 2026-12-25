@@ -1596,6 +1596,13 @@ function(configure_assets_models assets_source assets_output)
         "--esp_sr_model_path" "${ESP_SR_MODEL_PATH}"
         "--name_length" "${ASSETS_NAME_LENGTH}"
     )
+    # ZERO's custom GIF pack overlays only emoji resources; speech models and
+    # all other base assets remain preserved by build_default_assets.py.
+    set(ZERO_CUSTOM_FACES "${CMAKE_CURRENT_SOURCE_DIR}/boards/zero-esp32s3/zero-custom-faces.bin.gz")
+    if(EXISTS "${ZERO_CUSTOM_FACES}")
+        list(APPEND MODEL_ARGS "--overlay_assets" "${ZERO_CUSTOM_FACES}")
+        list(APPEND MODEL_ARGS_DEPENDENCIES "${ZERO_CUSTOM_FACES}")
+    endif()
     partition_table_get_partition_info(assets_limit "--partition-name assets" "size")
     if(assets_limit)
         list(APPEND MODEL_ARGS "--max_size" "${assets_limit}")
@@ -1603,7 +1610,7 @@ function(configure_assets_models assets_source assets_output)
     add_custom_command(
         OUTPUT "${assets_output}"
         COMMAND python ${PROJECT_DIR}/scripts/build_default_assets.py ${MODEL_ARGS}
-        DEPENDS "${assets_source}" "${SDKCONFIG}" "${PROJECT_DIR}/scripts/build_default_assets.py"
+        DEPENDS "${assets_source}" "${SDKCONFIG}" "${PROJECT_DIR}/scripts/build_default_assets.py" ${MODEL_ARGS_DEPENDENCIES}
         COMMENT "Configuring speech models in custom assets"
         VERBATIM
     )
