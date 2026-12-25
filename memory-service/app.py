@@ -1,4 +1,5 @@
 import hashlib
+import hmac
 import os
 import sqlite3
 from contextlib import contextmanager
@@ -44,7 +45,7 @@ def authorize(authorization: str | None = Header(default=None)):
     if not API_TOKEN or len(API_TOKEN) < 32:
         raise HTTPException(status_code=503, detail="Service token is not configured securely")
     expected = "Bearer " + API_TOKEN
-    if authorization is None or not hashlib.sha256(authorization.encode()).digest() == hashlib.sha256(expected.encode()).digest():
+    if authorization is None or not hmac.compare_digest(authorization, expected):
         raise HTTPException(status_code=401, detail="Unauthorized")
 
 
