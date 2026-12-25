@@ -12,6 +12,7 @@ Usage:
 
 import argparse
 import io
+import gzip
 import os
 import re
 import shutil
@@ -417,7 +418,11 @@ def compute_checksum(data):
 
 def read_assets_entries(path, name_length=32):
     """Read the shared LVGL/Emote mmap format without changing UI resources."""
-    data = Path(path).read_bytes()
+    return read_assets_entries_data(Path(path).read_bytes(), name_length)
+
+
+def read_assets_entries_data(data, name_length=32):
+    """Read assets entries from an in-memory mmap package."""
     if name_length <= 0 or len(data) < 12:
         raise ValueError("Invalid assets header or filename length")
     count, checksum, length = struct.unpack_from("<III", data)
@@ -456,9 +461,36 @@ def pack_assets_entries(files, name_length=32):
 
 def configure_assets_models(base_assets, output, wakenet_models, multinet_models,
                             idf_target=None, multinet_model_info=None,
-                            name_length=32, max_size=None):
-    """Replace prebuilt speech models while preserving custom/Emote UI data."""
+                            name_length=32, max_size=None, overlay_assets=None):
+    """Merge optional UI assets, then replace speech models without losing resources."""
     files = read_assets_entries(base_assets, name_length)
+    if overlay_assets:
+        try:
+            overlay_data = gzip.decompress(Path(overlay_assets).read_bytes())
+        except (OSError, EOFError) as error:
+            raise ValueError(f"Could not decompress overlay assets {overlay_assets}: {error}") from error
+        overlay_files = read_assets_entries_data(overlay_data, name_length)
+        if "index.json" not in overlay_files:
+            raise ValueError("Overlay assets must contain index.json")
+        overlay_index = json.loads(overlay_files["index.json"][0])
+        if not isinstance(overlay_index, dict) or overlay_index.get("version", 1) != 1:
+            raise ValueError("Unsupported overlay assets index")
+        emoji_collection = overlay_index.get("emoji_collection")
+        if not isinstance(emoji_collection, list) or not emoji_collection:
+            raise ValueError("Overlay index must define a non-empty emoji_collection")
+        for item in emoji_collection:
+            if not isinstance(item, dict) or not isinstance(item.get("name"), str) or not isinstance(item.get("file"), str):
+                raise ValueError("Overlay emoji_collection contains an invalid entry")
+            if item["file"] not in overlay_files:
+                raise ValueError(f"Overlay emoji file is missing: {item['file']}")
+        for filename, resource in overlay_files.items():
+            if filename != "index.json":
+                files[filename] = resource
+        base_index = json.loads(files["index.json"][0]) if "index.json" in files else {}
+        if not isinstance(base_index, dict) or base_index.get("version", 1) != 1:
+            raise ValueError("Unsupported base assets index")
+        base_index["emoji_collection"] = emoji_collection
+        files["index.json"] = (json.dumps(base_index, ensure_ascii=False).encode("utf-8"), 0, 0)
     if "index.json" not in files:
         raise ValueError("Base assets must contain index.json")
     index = json.loads(files["index.json"][0])
@@ -975,6 +1007,7 @@ def main():
     parser.add_argument('--noto_fonts_path', help='Path to noto-fonts component directory')
     parser.add_argument('--extra_files', help='Path to extra files directory to be included in assets')
     parser.add_argument('--base_assets', help='Replace speech models in an existing custom/Emote assets file')
+    parser.add_argument('--overlay_assets', help='Gzip-compressed mmap assets package to merge into base UI assets')
     parser.add_argument('--name_length', type=int, default=32, help='Base assets filename field length')
     parser.add_argument('--max_size', type=lambda v: int(v, 0), default=None,
                         help='Fail if assets.bin exceeds this many bytes (decimal or 0x hex)')
@@ -1090,6 +1123,7 @@ def main():
                 args.base_assets, args.output, wakenet_model_paths, multinet_model_paths,
                 idf_target=idf_target, multinet_model_info=multinet_model_info,
                 name_length=args.name_length, max_size=args.max_size,
+                overlay_assets=args.overlay_assets,
             )
         except (ValueError, OSError) as error:
             parser.error(str(error))
