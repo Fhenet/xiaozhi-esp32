@@ -8,6 +8,7 @@ on:
       - main
       - ci/* # for ci test
       - zero-board-setup # build and validate the custom ZERO board
+      - zero-assets-nine-emotions # build ZERO with the nine-emotion asset package
   pull_request:
     branches:
       - main
