@@ -16,6 +16,7 @@
 #include "mcp_server.h"
 #include "settings.h"
 #include "web_search_format.h"
+#include "zero_memory.h"
 
 #define TAG "MCP"
 
@@ -234,6 +235,9 @@ void McpServer::AddCommonTools() {
         original_tools.swap(tools_);
     }
     auto& board = Board::GetInstance();
+#if CONFIG_BOARD_TYPE_ZERO_ESP32S3
+    ZeroMemory::RegisterTools(*this);
+#endif
 
     // Do not add custom tools here.
     // Custom tools must be added in the board's InitializeTools function.
