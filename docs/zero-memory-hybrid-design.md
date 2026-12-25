@@ -6,10 +6,16 @@ Se creó un prototipo de servicio privado en `memory-service/`: API FastAPI, bas
 
 **Todavía no está conectado a Xiaozhi ni al ESP32. No flashear esta rama esperando que la memoria ya funcione en ZERO.**
 
+## Implementación parcial en firmware (rama de desarrollo)
+
+Se agregaron herramientas MCP locales para ZERO: `self.memory.save`, `self.memory.list`, `self.memory.search` y `self.memory.delete`. Guardan registros pequeños en NVS y sobreviven reinicios. El almacenamiento está acotado deliberadamente a los seis recuerdos más recientes, con hasta 360 caracteres por recuerdo, para evitar consumir la flash con historiales extensos. La herramienta de borrado opera por slot; antes de borrar hay que listar y confirmar el registro.
+
+Estas herramientas se ejecutan cuando el backend de Xiaozhi está conectado y puede invocarlas. No habilitan conversación por voz sin Internet ni proporcionan por sí solas sincronización con la PC. Todavía no se validó la compilación de esta integración en ESP-IDF.
+
 ## Arquitectura
 
 1. **Servicio privado en la PC:** API autenticada y base SQLite persistente.
-2. **Cola local en ZERO (pendiente):** guarda una cantidad acotada de candidatos a recuerdo y sobrevive reinicios.
+2. **Cola local en ZERO (pendiente):** guarda candidatos pendientes de sincronización con UUID y sobrevive reinicios. La NVS actual almacena recuerdos locales, pero todavía no implementa cola de sincronización.
 3. **Sincronización (pendiente):** envía registros con UUID idempotente y solo los retira de la cola tras confirmación.
 4. **Integración backend Xiaozhi (pendiente):** el backend conversacional decide qué recordar y cuándo recuperar contexto. El firmware de este repositorio no es ese backend.
 
@@ -32,7 +38,7 @@ Se creó un prototipo de servicio privado en `memory-service/`: API FastAPI, bas
 ## Límites
 
 - La búsqueda actual es por palabras clave, no semántica.
-- No hay extracción automática de recuerdos, integración de contexto con el LLM, cliente ESP32, cola offline ni sincronización todavía.
+- No hay extracción automática de recuerdos ni integración de contexto con el LLM. Las herramientas locales MCP ya existen en la rama, pero todavía falta la cola offline de sincronización y el cliente autenticado ESP32.
 - El prototipo no tiene aún rate limiting, autorización por dispositivo, exportación ni política automática de retención; no debe considerarse producción.
 
 ## Siguiente plan
